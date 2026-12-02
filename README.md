@@ -33,6 +33,14 @@ powershell -ExecutionPolicy Bypass -File tools\setup-test-env.ps1 -AcceptLicense
 Enable-WindowsOptionalFeature -Online -FeatureName HypervisorPlatform -All
 ```
 
+설치한 뒤에는 탐색기에서 `tools` 폴더의 파일을 더블클릭해도 됩니다.
+
+| 파일 | 하는 일 |
+|---|---|
+| `run-tests.cmd` | PC 단위 테스트 |
+| `run-app.cmd` | 단위 테스트 → 에뮬레이터(필요하면 켬) → 앱 설치·실행 |
+| `start-emulator.cmd` | 에뮬레이터만 켜기 (부팅이 끝난 뒤에 `run-app.cmd`를 실행) |
+
 PC 단위 테스트:
 
 ```powershell
