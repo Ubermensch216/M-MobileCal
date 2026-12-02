@@ -124,6 +124,14 @@ try {
             cmd /c "echo no| `"$avdmanager`" create avd -n $AvdName -k `"system-images;android-36;google_apis;x86_64`" -d pixel_7"
             if ($LASTEXITCODE -ne 0) { throw 'AVD 만들기 실패' }
         }
+        # avdmanager leaves the PC keyboard switched off; takes effect the next time the emulator starts.
+        $config = "$env:USERPROFILE\.android\avd\$AvdName.avd\config.ini"
+        $lines = @(Get-Content $config -Encoding UTF8)
+        if ($lines -notcontains 'hw.keyboard=yes') {
+            $lines = @($lines | Where-Object { $_ -notmatch '^hw\.keyboard\s*=' }) + 'hw.keyboard=yes'
+            [IO.File]::WriteAllLines($config, [string[]]$lines, [Text.UTF8Encoding]::new($false))
+            Write-Host '   PC 키보드 입력을 켰습니다 (에뮬레이터를 다시 시작하면 적용).'
+        }
     }
 
     Step '사용자 환경 변수'
