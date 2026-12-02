@@ -7,7 +7,9 @@
   설치하는 것 (관리자 권한 불필요):
     - .NET 워크로드 maui-android
     - Microsoft OpenJDK 21        -> %LOCALAPPDATA%\Programs\jdk-21
-    - Android SDK (API 36)        -> %LOCALAPPDATA%\Android\Sdk
+    - Android SDK (API 36)        -> %USERPROFILE%\Android\Sdk
+      (AppData 밖에 둡니다. 스토어형(MSIX) 앱 안에서 AppData에 설치하면 그 앱의 전용 저장소로
+       돌려져, 탐색기나 다른 터미널에서는 파일이 보이지 않습니다.)
     - 에뮬레이터와 AVD "mobilecal-test"  (-NoEmulator 로 제외)
   사용자 환경 변수 DOTNET_ROOT, JAVA_HOME, ANDROID_HOME, PATH 를 설정합니다.
   -AcceptLicenses 를 주어야 Android SDK 라이선스에 동의하고 설치합니다.
@@ -18,7 +20,7 @@
 param(
     [switch]$AcceptLicenses,
     [switch]$NoEmulator,
-    [string]$AndroidSdk = "$env:LOCALAPPDATA\Android\Sdk",
+    [string]$AndroidSdk = "$env:USERPROFILE\Android\Sdk",
     [string]$JdkHome = "$env:LOCALAPPDATA\Programs\jdk-21",
     [string]$AvdName = 'mobilecal-test'
 )

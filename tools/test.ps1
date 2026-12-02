@@ -32,7 +32,9 @@ if ($env:DOTNET_ROOT) { $env:PATH = "$env:DOTNET_ROOT;$env:PATH" }
 if ($LASTEXITCODE -ne 0) { throw '단위 테스트 실패' }
 if (-not $Device) { return }
 
-if (-not $env:ANDROID_HOME -or -not $env:JAVA_HOME) { throw '먼저 tools\setup-test-env.ps1 을 실행하세요.' }
+# A terminal may still carry an old ANDROID_HOME: the user variable wins if only it points at a real SDK.
+if (-not (Test-Path "$env:ANDROID_HOME\platform-tools\adb.exe")) { $env:ANDROID_HOME = [Environment]::GetEnvironmentVariable('ANDROID_HOME', 'User') }
+if (-not $env:JAVA_HOME -or -not (Test-Path "$env:ANDROID_HOME\platform-tools\adb.exe")) { throw "Android SDK를 찾지 못했습니다(ANDROID_HOME=$env:ANDROID_HOME). tools\setup-test-env.ps1 을 실행하세요." }
 $adb = "$env:ANDROID_HOME\platform-tools\adb.exe"
 
 function Get-Devices { @(& $adb devices | Select-Object -Skip 1 | Where-Object { $_ -match '\tdevice$' } | ForEach-Object { ($_ -split '\t')[0] }) }

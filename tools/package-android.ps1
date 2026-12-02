@@ -21,7 +21,7 @@ param(
     [switch]$NewKey,
     [string]$KeyStore = $env:MOBILECAL_KEYSTORE,
     [string]$Alias = $(if ($env:MOBILECAL_KEY_ALIAS) { $env:MOBILECAL_KEY_ALIAS } else { 'mobilecal' }),
-    [string]$AndroidSdk = "$env:LOCALAPPDATA\Android\Sdk"
+    [string]$AndroidSdk = $(if ($env:ANDROID_HOME) { $env:ANDROID_HOME } else { "$env:USERPROFILE\Android\Sdk" })
 )
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
