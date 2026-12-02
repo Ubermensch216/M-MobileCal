@@ -14,6 +14,8 @@ public sealed class MonthPage : ContentPage
     private readonly Label _syncLine = new() { FontSize = 11, Opacity = 0.6, HorizontalOptions = LayoutOptions.Center, Margin = new Thickness(0, 6) };
     private readonly RefreshView _refresh;
     private int _year, _month;
+    private bool _manualSyncing;
+    private bool _suppressRefreshEvent;
 
     public MonthPage()
     {
@@ -47,10 +49,8 @@ public sealed class MonthPage : ContentPage
         };
         _refresh.Refreshing += async (_, _) =>
         {
-            await AppHost.Sync.RunAsync(SyncTrigger.User);
-            _refresh.IsRefreshing = false;
-            Render();
-            if (AppHost.Sync.Status.LastError is { } err) await Ui.Toast(err);
+            if (_suppressRefreshEvent) return;
+            await Ui.Guard(() => RunManualSyncAsync(fromRefreshView: true));
         };
 
         var add = new Button { Text = "+", FontSize = 28, WidthRequest = 58, HeightRequest = 58, CornerRadius = 29, BackgroundColor = Ui.Accent, TextColor = Colors.White, Padding = 0 };
@@ -64,7 +64,7 @@ public sealed class MonthPage : ContentPage
         Content = root;
 
         ToolbarItems.Add(new ToolbarItem("검색", null, async () => await Navigation.PushAsync(new SearchPage())));
-        ToolbarItems.Add(new ToolbarItem("동기화", null, () => _refresh.IsRefreshing = true));
+        ToolbarItems.Add(new ToolbarItem("동기화", null, async () => await Ui.Guard(() => RunManualSyncAsync(fromRefreshView: false))));
     }
 
     protected override void OnAppearing()
@@ -83,6 +83,42 @@ public sealed class MonthPage : ContentPage
     }
 
     private void OnChanged() => MainThread.BeginInvokeOnMainThread(Render);
+
+    private async Task RunManualSyncAsync(bool fromRefreshView)
+    {
+        if (_manualSyncing)
+        {
+            if (fromRefreshView) _refresh.IsRefreshing = false;
+            return;
+        }
+        if (!AppHost.Sync.Config.IsConfigured)
+        {
+            _refresh.IsRefreshing = false;
+            Render();
+            await Ui.Toast("동기화가 설정되지 않았습니다 (더보기 → 설정).");
+            return;
+        }
+        _manualSyncing = true;
+        try
+        {
+            if (!fromRefreshView)
+            {
+                _suppressRefreshEvent = true;
+                try { _refresh.IsRefreshing = true; }
+                finally { _suppressRefreshEvent = false; }
+            }
+            _syncLine.Text = "동기화하는 중…";
+            var report = await AppHost.Sync.RunAsync(SyncTrigger.User);
+            Render();
+            if (AppHost.Sync.Status.LastError is { } err) await Ui.Toast(err);
+            else if (report is not null) await Ui.Toast(report.Summary());
+        }
+        finally
+        {
+            _manualSyncing = false;
+            _refresh.IsRefreshing = false;
+        }
+    }
 
     private void Move(int months)
     {

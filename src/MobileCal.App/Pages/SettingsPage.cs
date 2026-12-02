@@ -44,6 +44,7 @@ public sealed class SettingsPage : ContentPage
         }));
         page.Add(Ui.Plain("지금 동기화", async () =>
         {
+            if (!sync.Config.IsConfigured) { await DisplayAlertAsync("동기화", "먼저 저장소 주소를 입력하고 저장하세요.", "확인"); return; }
             _syncStatus.Text = "동기화하는 중…";
             var report = await sync.RunAsync(SyncTrigger.User);
             RenderSync();

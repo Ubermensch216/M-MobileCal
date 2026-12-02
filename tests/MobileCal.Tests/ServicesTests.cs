@@ -83,6 +83,60 @@ public sealed class SyncCoordinatorTests : IDisposable
     }
 
     [Fact]
+    public async Task User_sync_waits_for_in_flight_automatic_sync_and_fetches_new_pc_changes()
+    {
+        var inner = new MemoryRemote();
+        var pc = Coordinator(_pc, inner);
+        var enteredFirstFetch = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var releaseFirstFetch = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        int fetches = 0;
+
+        var blockingRemote = new GatedRemote(inner, async ct =>
+        {
+            if (Interlocked.Increment(ref fetches) == 1)
+            {
+                enteredFirstFetch.TrySetResult();
+                await releaseFirstFetch.Task.WaitAsync(ct);
+            }
+        });
+
+        var phone = new SyncCoordinator(_phone.App, new MemoryTokens(), (_, _) => blockingRemote);
+        phone.Config = new SyncConfig("https://github.com/me/calendar.git", "my_calendar_sync", "test", AutoSync: true);
+
+        // 1. Automatic sync (e.g. OnResume) starts and holds the sync gate.
+        var autoTask = phone.RunAsync(SyncTrigger.Resume);
+        await enteredFirstFetch.Task;
+
+        // 2. While Resume sync is in flight, PC adds a new item and pushes it.
+        _pc.App.Items.Add("2026-12-06", "Resume 도중 PC에서 추가");
+        await pc.RunAsync(SyncTrigger.User);
+
+        // 3. User presses the '동기화' button while Resume is still running.
+        var userTask = phone.RunAsync(SyncTrigger.User);
+
+        // 4. Release the in-flight Resume sync; User sync must then run a fresh round and receive PC's item.
+        releaseFirstFetch.TrySetResult();
+        await autoTask;
+        var userReport = await userTask;
+
+        Assert.NotNull(userReport);
+        Assert.Equal("Resume 도중 PC에서 추가", Assert.Single(_phone.App.Items.GetByDay("2026-12-06")).Content);
+        Assert.True(fetches >= 2);
+    }
+
+    private sealed class GatedRemote(DeskCal.Sync.ICalendarFolderRemote inner, Func<CancellationToken, Task> beforeFetch) : DeskCal.Sync.ICalendarFolderRemote
+    {
+        public async Task<DeskCal.Sync.RemoteFolder> FetchAsync(CancellationToken ct)
+        {
+            await beforeFetch(ct);
+            return await inner.FetchAsync(ct);
+        }
+
+        public Task<DeskCal.Sync.PushOutcome> PushAsync(DeskCal.Sync.RemoteFolder from, DeskCal.Sync.FolderChanges changes, string message, CancellationToken ct) =>
+            inner.PushAsync(from, changes, message, ct);
+    }
+
+    [Fact]
     public async Task Missing_token_stops_automatic_rounds_until_a_token_is_saved()
     {
         var remote = new MemoryRemote();

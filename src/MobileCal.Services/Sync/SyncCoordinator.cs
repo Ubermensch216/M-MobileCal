@@ -41,6 +41,7 @@ public sealed class SyncCoordinator(AppServices app, ITokenStore tokens, Func<Sy
 {
     private const string P = "mobilesync.";
     private readonly SemaphoreSlim _gate = new(1, 1);
+    private int _userWaiting;
     private CancellationTokenSource? _soon;
 
     /// <summary>Set by the Android project once M-DeskCal's GitHubApiFolder (D3) is available.</summary>
@@ -106,7 +107,12 @@ public sealed class SyncCoordinator(AppServices app, ITokenStore tokens, Func<Sy
         if (!cfg.IsConfigured) return null;
         bool automatic = trigger != SyncTrigger.User;
         if (automatic && (!cfg.AutoSync || app.Settings.GetBool(P + "auth_failed", false) || app.LocalNow < NextAllowed())) return null;
-        if (!await _gate.WaitAsync(0, ct).ConfigureAwait(false)) return null;       // a round is already running
+        if (!await _gate.WaitAsync(0, ct).ConfigureAwait(false))
+        {
+            if (automatic || Interlocked.CompareExchange(ref _userWaiting, 1, 0) != 0) return null;       // automatic rounds skip; at most one user round queues behind an in-flight round
+            try { await _gate.WaitAsync(ct).ConfigureAwait(false); }
+            finally { Interlocked.Exchange(ref _userWaiting, 0); }
+        }
         Running = true;
         StatusChanged?.Invoke();
         try
@@ -120,7 +126,12 @@ public sealed class SyncCoordinator(AppServices app, ITokenStore tokens, Func<Sy
             var engine = new CalendarFolderSync(app.Db, app.NewSnapshot());
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
             timeout.CancelAfter(TimeSpan.FromMinutes(15));       // the first sync of a large calendar downloads many files
-            var report = await Task.Run(() => engine.RunAsync(factory(cfg, token), options, timeout.Token), timeout.Token).ConfigureAwait(false);
+            var report = await Task.Run(() =>
+            {
+                var remote = factory(cfg, token);
+                if (!automatic && remote is GitHubApiFolder gh) gh.ClearRefCache();     // manual sync always checks the branch tip fresh
+                return engine.RunAsync(remote, options, timeout.Token);
+            }, timeout.Token).ConfigureAwait(false);
 
             app.Settings.SetString(P + "last_result", report.Summary());
             app.Settings.SetString(P + "last_ok", app.Clock.NowMs.ToString(CultureInfo.InvariantCulture));
