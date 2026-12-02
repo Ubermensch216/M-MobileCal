@@ -1,0 +1,20 @@
+<Project>
+  <PropertyGroup>
+    <!-- M-MobileCal's own version (independent of M-DeskCal). Android versionCode = major*10000 + minor*100 + patch. -->
+    <MobileCalVersion>0.1.0</MobileCalVersion>
+    <Version>$(MobileCalVersion)</Version>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <Company>M-DeskCal</Company>
+    <Product>M-MobileCal</Product>
+    <SatelliteResourceLanguages>ko</SatelliteResourceLanguages>
+    <LangVersion>latest</LangVersion>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+
+    <!-- Shared libraries: true = reference ..\M-DeskCal\src\DeskCal.* projects directly (development);
+         false = use the DeskCal.* packages from the local feed (release builds, after D4). -->
+    <UseLocalDeskCal Condition="'$(UseLocalDeskCal)' == ''">true</UseLocalDeskCal>
+    <DeskCalRoot>$([MSBuild]::NormalizeDirectory('$(MSBuildThisFileDirectory)', '..', 'M-DeskCal'))</DeskCalRoot>
+    <DeskCalPackageVersion>0.1.0-beta.1</DeskCalPackageVersion>
+  </PropertyGroup>
+</Project>

@@ -1,0 +1,231 @@
+using DeskCal.Core;
+using DeskCal.Data;
+using MobileCal.Services;
+using MobileCal.Services.Reminders;
+using MobileCal.Services.Sync;
+
+namespace MobileCal.Tests;
+
+public sealed class SelfCheckTests
+{
+    [Fact]
+    public void Every_check_passes_on_the_reference_runtime()
+    {
+        // The expected values are the desktop's; on the PC (the runtime M-DeskCal is tested on) all of them must hold.
+        var results = SelfCheck.Run(GoldenFiles.Load());
+        Assert.All(results, r => Assert.True(r.Passed, $"{r.Group} / {r.Name}: 기대 {r.Expected}, 실제 {r.Actual}"));
+        Assert.Contains(results, r => r.Group == "동기화 형식");
+    }
+}
+
+public sealed class CalendarMonthTests : IDisposable
+{
+    private readonly AppFixture _f = new();
+    public void Dispose() => _f.Dispose();
+
+    [Fact]
+    public void Month_covers_whole_weeks_and_marks_today_holidays_and_content()
+    {
+        var app = _f.App;
+        app.Items.Add("2026-12-02", "장보기");
+        app.EventSeries.Create(new EventDraft("팀 회의", "", new DateOnly(2026, 12, 3), new TimeOnly(15, 0), null, new TimeOnly(16, 0),
+            new RecurrenceRule { Kind = RepeatKind.Weekly }, null, []));
+
+        var m = CalendarMonth.Build(app, 2026, 12);
+        Assert.Equal(0, m.Cells.Count % 7);
+        Assert.Equal(DayOfWeek.Sunday, m.Cells[0].Date.DayOfWeek);
+        Assert.True(m.Find(new DateOnly(2026, 12, 2))!.IsToday);
+        Assert.Equal("장보기", Assert.Single(m.Find(new DateOnly(2026, 12, 2))!.Items).Content);
+        Assert.Equal(["팀 회의"], m.Find(new DateOnly(2026, 12, 10))!.Events.Select(e => e.Event.Title));   // repeats weekly
+        Assert.True(m.Find(new DateOnly(2026, 12, 25))!.IsRedDay);
+        Assert.False(m.Find(new DateOnly(2026, 11, 30))!.InMonth);
+    }
+}
+
+public sealed class SyncCoordinatorTests : IDisposable
+{
+    private readonly AppFixture _phone = new();
+    private readonly AppFixture _pc = new();
+    public void Dispose() { _phone.Dispose(); _pc.Dispose(); }
+
+    private static SyncCoordinator Coordinator(AppFixture f, MemoryRemote remote, ITokenStore? tokens = null)
+    {
+        var c = new SyncCoordinator(f.App, tokens ?? new MemoryTokens(), (_, _) => remote);
+        c.Config = new SyncConfig("https://github.com/me/calendar.git", "my_calendar_sync", "test", AutoSync: true);
+        return c;
+    }
+
+    [Fact]
+    public async Task Two_devices_exchange_edits_and_then_stay_quiet()
+    {
+        var remote = new MemoryRemote();
+        var phone = Coordinator(_phone, remote);
+        var pc = Coordinator(_pc, remote);
+
+        _pc.App.Items.Add("2026-12-05", "PC에서 쓴 할 일");
+        await pc.RunAsync(SyncTrigger.User);
+        bool changed = false;
+        _phone.App.CalendarChanged += () => changed = true;
+        var r = await phone.RunAsync(SyncTrigger.User);
+        Assert.NotNull(r);
+        Assert.True(changed);
+        Assert.Equal("PC에서 쓴 할 일", Assert.Single(_phone.App.Items.GetByDay("2026-12-05")).Content);
+
+        _phone.App.Countdowns.Add("시험", "2027-01-20", CountdownType.Exam);
+        await phone.RunAsync(SyncTrigger.User);
+        await pc.RunAsync(SyncTrigger.User);
+        Assert.Equal("시험", Assert.Single(_pc.App.Countdowns.List()).Title);
+
+        int commits = remote.Messages.Count;
+        await phone.RunAsync(SyncTrigger.User);
+        await pc.RunAsync(SyncTrigger.User);
+        Assert.Equal(commits, remote.Messages.Count);       // no ping-pong
+    }
+
+    [Fact]
+    public async Task Missing_token_stops_automatic_rounds_until_a_token_is_saved()
+    {
+        var remote = new MemoryRemote();
+        var tokens = new MemoryTokens(null);
+        var c = Coordinator(_phone, remote, tokens);
+        Assert.Null(await c.RunAsync(SyncTrigger.Periodic));
+        Assert.True(c.Status.NeedsToken);
+        Assert.Null(await c.RunAsync(SyncTrigger.Periodic));     // still paused
+        await c.SaveTokenAsync("ghp_new");
+        Assert.False(c.Status.NeedsToken);
+        Assert.NotNull(await c.RunAsync(SyncTrigger.Periodic));
+    }
+
+    [Fact]
+    public async Task Failures_back_off_automatic_rounds_but_not_the_users()
+    {
+        var c = new SyncCoordinator(_phone.App, new MemoryTokens(), (_, _) => throw new DeskCal.Sync.GitException("네트워크 오류", isTransientNetwork: true));
+        c.Config = new SyncConfig("me/calendar", "my_calendar_sync", "test", true);
+        Assert.Null(await c.RunAsync(SyncTrigger.User));
+        Assert.True(c.NextAllowed() > _phone.App.LocalNow);
+        Assert.Null(await c.RunAsync(SyncTrigger.Periodic));
+        Assert.Equal("네트워크 오류", c.Status.LastError);
+        _phone.Clock.Local = _phone.Clock.Local.AddHours(2);
+        Assert.False(c.NextAllowed() > _phone.App.LocalNow);
+    }
+
+    [Theory]
+    [InlineData("https://github.com/Ubermensch216/my-cal.git", "Ubermensch216", "my-cal")]
+    [InlineData("https://github.com/a/b", "a", "b")]
+    [InlineData("a/b.c", "a", "b.c")]
+    public void Repository_addresses_are_understood(string text, string owner, string repo)
+    {
+        Assert.True(GitHubRepo.TryParse(text, out var o, out var r));
+        Assert.Equal((owner, repo), (o, r));
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("https://gitlab.com/a/b")]
+    [InlineData("https://github.com/a")]
+    [InlineData("a/b/c")]
+    public void Other_addresses_are_rejected(string text) => Assert.False(GitHubRepo.TryParse(text, out _, out _));
+}
+
+public sealed class ReminderSchedulerTests : IDisposable
+{
+    private readonly AppFixture _f = new();
+    public void Dispose() => _f.Dispose();
+
+    private sealed class Sink : IAlarmSink, IReminderNotifier
+    {
+        public DateTime? At;
+        public List<ReminderMessage> Shown = [];
+        public void ScheduleAt(DateTime t) => At = t;
+        public void Cancel() => At = null;
+        public void Show(IReadOnlyList<ReminderMessage> m) => Shown.AddRange(m);
+    }
+
+    [Fact]
+    public void The_next_reminder_becomes_the_alarm_and_ringing_shows_it_once()
+    {
+        var app = _f.App;
+        app.EventSeries.Create(new EventDraft("치과", "", new DateOnly(2026, 12, 2), new TimeOnly(10, 0), null, null, RecurrenceRule.None, null,
+            [new ReminderSpec(15)]));
+        var sink = new Sink();
+        var s = new ReminderScheduler(app, sink, sink);
+        Assert.Equal(new DateTime(2026, 12, 2, 9, 45, 0), s.Reschedule());
+        Assert.Equal(new DateTime(2026, 12, 2, 9, 45, 0), sink.At);
+
+        _f.Clock.Local = new DateTime(2026, 12, 2, 9, 45, 10);
+        Assert.Equal("치과", Assert.Single(s.OnAlarm()).Title);
+        Assert.Empty(s.OnAlarm());          // handled
+        Assert.Null(sink.At);
+    }
+
+    [Fact]
+    public void Turning_reminders_off_cancels_the_alarm_and_turning_on_does_not_replay_old_ones()
+    {
+        var app = _f.App;
+        app.EventSeries.Create(new EventDraft("회의", "", new DateOnly(2026, 12, 2), new TimeOnly(9, 30), null, null, RecurrenceRule.None, null,
+            [new ReminderSpec(10)]));
+        var sink = new Sink();
+        var s = new ReminderScheduler(app, sink, sink) { Enabled = false };
+        Assert.Null(sink.At);
+        _f.Clock.Local = new DateTime(2026, 12, 2, 9, 25, 0);
+        s.Enabled = true;
+        Assert.Empty(s.OnAlarm());
+        Assert.Empty(sink.Shown);
+    }
+}
+
+public sealed class QuickInputTests
+{
+    [Fact]
+    public void A_sentence_becomes_a_draft_with_code_computed_date()
+    {
+        var today = new DateOnly(2026, 12, 2);     // Wednesday
+        var result = QuickInput.Parse("다음 주 화요일 오후 3시 팀 회의 1시간, 15분 전 알림", today);
+        var draft = QuickInput.ToDraft(result.Event);
+        Assert.NotNull(draft);
+        Assert.Equal(new DateOnly(2026, 12, 8), draft!.StartDate);
+        Assert.Equal(new TimeOnly(15, 0), draft.StartTime);
+        Assert.Contains("팀 회의", draft.Title);
+        Assert.Equal([15], draft.Reminders.Select(r => r.OffsetMinutes));
+        Assert.Contains("12/8(화) 15:00", QuickInput.Describe(draft));
+    }
+
+    [Fact]
+    public void A_sentence_without_a_date_is_not_saved() =>
+        Assert.Null(QuickInput.ToDraft(QuickInput.Parse("팀 회의", new DateOnly(2026, 12, 2)).Event));
+}
+
+public sealed class AuthFailureTests : IDisposable
+{
+    private readonly AppFixture _f = new();
+    public void Dispose() => _f.Dispose();
+
+    [Fact]
+    public async Task A_refused_token_from_the_transport_pauses_automatic_sync()
+    {
+        var c = new SyncCoordinator(_f.App, new MemoryTokens(), (_, _) => throw new DeskCal.Sync.GitException("토큰이 거부되었습니다.", "401", isAuthError: true));
+        c.Config = new SyncConfig("git@github.com:me/calendar.git", "my_calendar_sync", "test", true);
+        Assert.True(c.Config.IsConfigured);
+        Assert.Null(await c.RunAsync(SyncTrigger.User));
+        Assert.True(c.Status.NeedsToken);
+        _f.Clock.Local = _f.Clock.Local.AddDays(1);
+        Assert.Null(await c.RunAsync(SyncTrigger.Periodic));     // still paused after the back-off has passed
+    }
+}
+
+public sealed class UnexpectedFailureTests : IDisposable
+{
+    private readonly AppFixture _f = new();
+    public void Dispose() => _f.Dispose();
+
+    [Fact]
+    public async Task An_unexpected_exception_is_recorded_not_thrown()
+    {
+        var c = new SyncCoordinator(_f.App, new MemoryTokens(), (_, _) => throw new NullReferenceException("boom"));
+        c.Config = new SyncConfig("me/calendar", "my_calendar_sync", "test", true);
+        Assert.Null(await c.RunAsync(SyncTrigger.Periodic));
+        Assert.Contains("NullReferenceException", c.Status.LastError);
+        Assert.False(c.Status.NeedsToken);
+        Assert.False(c.Status.Running);
+    }
+}

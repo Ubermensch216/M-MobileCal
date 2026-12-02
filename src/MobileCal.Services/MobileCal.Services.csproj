@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Everything of the app that does not need Android: composition, view state, sync scheduling, reminders, updates.
+       Tested on the PC by tests/MobileCal.Tests without an emulator. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>MobileCal.Services</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup Condition="'$(UseLocalDeskCal)' == 'true'">
+    <ProjectReference Include="$(DeskCalRoot)src\DeskCal.Core\DeskCal.Core.csproj" />
+    <ProjectReference Include="$(DeskCalRoot)src\DeskCal.Data\DeskCal.Data.csproj" />
+    <ProjectReference Include="$(DeskCalRoot)src\DeskCal.Sync\DeskCal.Sync.csproj" />
+    <ProjectReference Include="$(DeskCalRoot)src\DeskCal.Ai\DeskCal.Ai.csproj" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(UseLocalDeskCal)' != 'true'">
+    <PackageReference Include="DeskCal.Core" Version="$(DeskCalPackageVersion)" />
+    <PackageReference Include="DeskCal.Data" Version="$(DeskCalPackageVersion)" />
+    <PackageReference Include="DeskCal.Sync" Version="$(DeskCalPackageVersion)" />
+    <PackageReference Include="DeskCal.Ai" Version="$(DeskCalPackageVersion)" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="MobileCal.Tests" />
+  </ItemGroup>
+
+</Project>

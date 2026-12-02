@@ -1,0 +1,62 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0-android</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>MobileCal.App</RootNamespace>
+    <UseMaui>true</UseMaui>
+    <SingleProject>true</SingleProject>
+    <MauiXamlInflator>SourceGen</MauiXamlInflator>
+
+    <ApplicationTitle>M-MobileCal</ApplicationTitle>
+    <!-- Fixed for good together with the signing key (BUILD_PLAN.md 2.2): updates and developer verification depend on it. -->
+    <ApplicationId>com.mdeskcal.mobilecal</ApplicationId>
+    <ApplicationDisplayVersion>$(MobileCalVersion)</ApplicationDisplayVersion>
+    <!-- versionCode = major*10000 + minor*100 + patch -->
+    <ApplicationVersion>$([MSBuild]::Add($([MSBuild]::Add($([MSBuild]::Multiply($([System.Version]::Parse('$(MobileCalVersion)').Major), 10000)), $([MSBuild]::Multiply($([System.Version]::Parse('$(MobileCalVersion)').Minor), 100)))), $([System.Version]::Parse('$(MobileCalVersion)').Build)))</ApplicationVersion>
+
+    <!-- minSdk 26 (Android 8.0); targetSdk follows net10.0-android (API 36) -->
+    <SupportedOSPlatformVersion>26.0</SupportedOSPlatformVersion>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(Configuration)' == 'Release'">
+    <!-- Installed directly (GitHub Releases), not from a store: an APK, not an AAB. -->
+    <AndroidPackageFormat>apk</AndroidPackageFormat>
+    <RuntimeIdentifiers>android-arm64</RuntimeIdentifiers>
+    <AndroidLinkTool>r8</AndroidLinkTool>
+  </PropertyGroup>
+
+  <!-- Release signing: tools/package-android.ps1 passes the keystore through environment variables (never committed). -->
+  <PropertyGroup Condition="'$(Configuration)' == 'Release' And '$(MOBILECAL_KEYSTORE)' != ''">
+    <AndroidKeyStore>true</AndroidKeyStore>
+    <AndroidSigningKeyStore>$(MOBILECAL_KEYSTORE)</AndroidSigningKeyStore>
+    <AndroidSigningKeyAlias>$(MOBILECAL_KEY_ALIAS)</AndroidSigningKeyAlias>
+    <AndroidSigningKeyPass>env:MOBILECAL_KEY_PASS</AndroidSigningKeyPass>
+    <AndroidSigningStorePass>env:MOBILECAL_STORE_PASS</AndroidSigningStorePass>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <MauiIcon Include="Resources\AppIcon\appicon.svg" ForegroundFile="Resources\AppIcon\appiconfg.svg" Color="#2F6FDE" />
+    <MauiSplashScreen Include="Resources\Splash\splash.svg" Color="#2F6FDE" BaseSize="128,128" />
+    <MauiFont Include="Resources\Fonts\*" />
+    <MauiAsset Include="Resources\Raw\**" LogicalName="%(RecursiveDir)%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <!-- M-DeskCal's golden sync-format files, for the self-check screen (read → write must give the same bytes on the phone). -->
+  <ItemGroup>
+    <EmbeddedResource Include="$(DeskCalRoot)tests\DeskCal.Tests\fixtures\sync-format-v1\my_calendar_sync\**\*"
+                      LogicalName="fixtures/%(RecursiveDir)%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Maui.Controls" Version="$(MauiVersion)" />
+    <PackageReference Include="Xamarin.AndroidX.Work.Runtime" Version="2.11.2.1" />
+    <!-- WorkManager brings androidx.core 1.19; core-ktx must match or the same classes are defined twice (D8 JAVA0000) -->
+    <PackageReference Include="Xamarin.AndroidX.Core.Core.Ktx" Version="1.19.0.1" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\MobileCal.Services\MobileCal.Services.csproj" />
+  </ItemGroup>
+
+</Project>

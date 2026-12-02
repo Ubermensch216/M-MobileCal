@@ -1,0 +1,6 @@
+# Auto detect text files and perform LF normalization
+* text=auto
+
+# Files compared byte for byte (copies of the sync-format golden files): never convert their line endings.
+src/MobileCal.App/Resources/Raw/sync-fixtures/** -text
+tests/MobileCal.Tests/fixtures/** -text

@@ -1,0 +1,9 @@
+bin/
+obj/
+.vs/
+*.user
+release/
+.scratch/
+*.keystore
+*.jks
+signing.env

@@ -1,0 +1,38 @@
+# M-MobileCal
+
+M-DeskCal(Windows 바탕화면 달력)과 **같은 GitHub 비공개 저장소**로 달력을 주고받는 Android 앱입니다. 데이터는 폰 안(SQLite)에 저장되고, 별도 서버는 없습니다.
+
+- 설치와 연결: [docs/INSTALL.md](docs/INSTALL.md)
+- 구축 계획: [docs/BUILD_PLAN.md](docs/BUILD_PLAN.md) · 기기 시험: [docs/TEST_CHECKLIST.md](docs/TEST_CHECKLIST.md)
+- 두 저장소의 연동 진행판: `..\M-DeskCal\docs\MOBILECAL_LINK.md` · 동기화 형식: `..\M-DeskCal\docs\SYNC_FORMAT.md`
+
+## 구조
+
+| 위치 | 내용 |
+|---|---|
+| `src/MobileCal.Services` | net10.0 — 화면과 무관한 앱 로직: 구성(`AppServices`), 월 달력 데이터, 동기화 조정(`SyncCoordinator`), 알림 예약(`ReminderScheduler`), 빠른 입력, 앱 업데이트, 자체 점검 |
+| `src/MobileCal.App` | .NET MAUI (`net10.0-android`) — 화면(`Pages/`), 월 달력 그리기(`Controls/MonthDrawable`), Android 연결(`Platforms/Android`: 정확한 알람, 알림, 부팅 재등록, WorkManager 동기화, 위젯, 보안 저장소, 생체 잠금, APK 설치) |
+| `tests/MobileCal.Tests` | net10.0 xUnit — 에뮬레이터 없이 PC에서 실행 |
+| `tools/package-android.ps1` | 릴리스 APK + `.sha256` |
+
+음력·절기·공휴일·반복 규칙·저장·병합은 **M-DeskCal의 `DeskCal.Core`/`Data`/`Sync`/`Ai`를 그대로** 씁니다(개발 중에는 `..\M-DeskCal\src`를 직접 참조, `UseLocalDeskCal=true`). 공유 코드는 M-DeskCal에서만 고칩니다.
+
+## 빌드
+
+필요: .NET 10 SDK, `maui-android` 워크로드, JDK 21, Android SDK (API 36)
+
+```powershell
+dotnet workload install maui-android
+```
+
+```powershell
+dotnet test tests/MobileCal.Tests
+```
+
+```powershell
+dotnet build src/MobileCal.App -f net10.0-android -t:Run
+```
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools\package-android.ps1
+```

@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/MobileCal.Services/MobileCal.Services.csproj" />
+    <Project Path="src/MobileCal.App/MobileCal.App.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/MobileCal.Tests/MobileCal.Tests.csproj" />
+  </Folder>
+</Solution>
