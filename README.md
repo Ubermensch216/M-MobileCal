@@ -21,13 +21,31 @@ M-DeskCal(Windows 바탕화면 달력)과 **같은 GitHub 비공개 저장소**�
 
 필요: .NET 10 SDK, `maui-android` 워크로드, JDK 21, Android SDK (API 36)
 
-```powershell
-dotnet workload install maui-android
-```
+처음 한 번, 위 도구와 에뮬레이터를 설치합니다(.NET SDK는 미리 있어야 하고, 약 4GB를 내려받습니다. `-AcceptLicenses`는 [Android SDK 라이선스](https://developer.android.com/studio/terms) 동의입니다).
 
 ```powershell
-dotnet test tests/MobileCal.Tests
+powershell -ExecutionPolicy Bypass -File tools\setup-test-env.ps1 -AcceptLicenses
 ```
+
+에뮬레이터 가속에는 Windows 하이퍼바이저 플랫폼이 필요합니다. 꺼져 있으면 **관리자** PowerShell에서 켜고 재부팅합니다.
+
+```powershell
+Enable-WindowsOptionalFeature -Online -FeatureName HypervisorPlatform -All
+```
+
+PC 단위 테스트:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools\test.ps1
+```
+
+단위 테스트 후 에뮬레이터(또는 연결된 폰)에 디버그 앱을 설치해 실행:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools\test.ps1 -Device
+```
+
+빌드와 릴리스 APK:
 
 ```powershell
 dotnet build src/MobileCal.App -f net10.0-android -t:Run
