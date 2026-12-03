@@ -37,15 +37,12 @@ public static class GitHubRepo
 /// One round at a time; automatic rounds back off after failures; an authentication failure stops automatic rounds until the
 /// user saves a token again. Afterwards the calendar is refreshed (holidays, repeating to-dos) and <see cref="AppServices.CalendarChanged"/> fires.
 /// </summary>
-public sealed class SyncCoordinator(AppServices app, ITokenStore tokens, Func<SyncConfig, string, ICalendarFolderRemote>? remoteFactory)
+public sealed class SyncCoordinator(AppServices app, ITokenStore tokens, Func<SyncConfig, string, ICalendarFolderRemote> remoteFactory)
 {
     private const string P = "mobilesync.";
     private readonly SemaphoreSlim _gate = new(1, 1);
     private int _userWaiting;
     private CancellationTokenSource? _soon;
-
-    /// <summary>Set by the Android project once M-DeskCal's GitHubApiFolder (D3) is available.</summary>
-    public Func<SyncConfig, string, ICalendarFolderRemote>? RemoteFactory { get; set; } = remoteFactory;
 
     public static TimeSpan AfterEditDelay { get; set; } = TimeSpan.FromSeconds(8);
 
@@ -119,7 +116,6 @@ public sealed class SyncCoordinator(AppServices app, ITokenStore tokens, Func<Sy
         {
             string? token = await tokens.GetAsync().ConfigureAwait(false);
             if (string.IsNullOrEmpty(token)) { Fail("GitHub 토큰을 입력하세요.", auth: true); return null; }
-            if (RemoteFactory is not { } factory) { Fail("GitHub 전송(M-DeskCal D3)이 아직 이 앱에 연결되지 않았습니다.", auth: false); return null; }
 
             Directory.CreateDirectory(app.SyncDir);
             var options = new FolderSyncOptions(RemoteIdOf(cfg), cfg.Folder, Path.Combine(app.SyncDir, "base.json"), app.BackupDir, cfg.DeviceName);
@@ -128,7 +124,7 @@ public sealed class SyncCoordinator(AppServices app, ITokenStore tokens, Func<Sy
             timeout.CancelAfter(TimeSpan.FromMinutes(15));       // the first sync of a large calendar downloads many files
             var report = await Task.Run(() =>
             {
-                var remote = factory(cfg, token);
+                var remote = remoteFactory(cfg, token);
                 if (!automatic && remote is GitHubApiFolder gh) gh.ClearRefCache();     // manual sync always checks the branch tip fresh
                 return engine.RunAsync(remote, options, timeout.Token);
             }, timeout.Token).ConfigureAwait(false);
@@ -144,7 +140,7 @@ public sealed class SyncCoordinator(AppServices app, ITokenStore tokens, Func<Sy
         }
         catch (GitException ex)
         {
-            Fail(ex.Message, auth: IsAuthProblem(ex), detail: ex.Detail);
+            Fail(ex.Message, auth: ex.IsAuthError, detail: ex.Detail);
             return null;
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested)
@@ -193,6 +189,4 @@ public sealed class SyncCoordinator(AppServices app, ITokenStore tokens, Func<Sy
         app.Settings.SetString(P + "failed_at", app.Clock.NowMs.ToString(CultureInfo.InvariantCulture));
         if (auth) app.Settings.SetBool(P + "auth_failed", true);
     }
-
-    private static bool IsAuthProblem(GitException ex) => ex.IsAuthError;
 }

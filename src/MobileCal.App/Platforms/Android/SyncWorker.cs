@@ -16,14 +16,14 @@ public sealed class SyncWorker(Context context, WorkerParameters parameters) : W
     {
         try
         {
-            if (!AppHost.Sync.Config.IsConfigured) return Result.InvokeSuccess();
+            if (!AppHost.Sync.Config.IsConfigured) return Result.InvokeSuccess()!;
             AppHost.Sync.RunAsync(SyncTrigger.Periodic).GetAwaiter().GetResult();
-            return Result.InvokeSuccess();          // failures are recorded and backed off by the coordinator itself
+            return Result.InvokeSuccess()!;          // failures are recorded and backed off by the coordinator itself
         }
         catch (Exception ex)
         {
             AppHost.Log("sync worker", ex);
-            return Result.InvokeRetry();
+            return Result.InvokeRetry()!;
         }
     }
 

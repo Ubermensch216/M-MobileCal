@@ -44,7 +44,7 @@ public class MainActivity : MauiAppCompatActivity
 
     private void RequestNotificationPermission()
     {
-        if (Build.VERSION.SdkInt >= BuildVersionCodes.Tiramisu
+        if (OperatingSystem.IsAndroidVersionAtLeast(33)
             && CheckSelfPermission(Android.Manifest.Permission.PostNotifications) != Permission.Granted)
             RequestPermissions([Android.Manifest.Permission.PostNotifications], 1);
     }

@@ -1,4 +1,3 @@
-using System.Reflection;
 using DeskCal.Sync;
 using MobileCal.Services;
 using MobileCal.Services.Sync;
@@ -10,7 +9,6 @@ public sealed class SettingsPage : ContentPage
 {
     private readonly Label _syncStatus = Ui.Muted("");
     private readonly Label _updateStatus = Ui.Muted("");
-    private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromMinutes(10) };
 
     public SettingsPage()
     {
@@ -63,8 +61,11 @@ public sealed class SettingsPage : ContentPage
             "PC에서도 같은 알림이 울립니다. 한쪽만 받으려면 끄세요."));
         page.Add(Ui.Muted(AlarmStatus(), 12));
 
-        page.Add(Ui.Header("잠금"));
-        page.Add(Ui.SwitchRow("앱 잠금 (지문·얼굴·화면 잠금)", Prefs.LockEnabled, v => Prefs.LockEnabled = v));
+        if (BiometricLock.IsSupported)
+        {
+            page.Add(Ui.Header("잠금"));
+            page.Add(Ui.SwitchRow("앱 잠금 (지문·얼굴·화면 잠금)", Prefs.LockEnabled, v => Prefs.LockEnabled = v));
+        }
 
         page.Add(Ui.Header("화면"));
         var theme = new Picker { ItemsSource = new[] { "시스템 설정", "밝게", "어둡게" }, SelectedIndex = Prefs.Theme switch { AppTheme.Light => 1, AppTheme.Dark => 2, _ => 0 } };
@@ -84,7 +85,7 @@ public sealed class SettingsPage : ContentPage
 
         page.Add(Ui.Header("정보"));
         page.Add(Ui.Muted($"M-MobileCal {AppInfo.Current.VersionString} (빌드 {AppInfo.Current.BuildString})\n" +
-                          $"DeskCal 라이브러리 {typeof(DeskCal.Core.GitMerge).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion}\n" +
+                          $"DeskCal 라이브러리 {AppHost.DeskCalVersion}\n" +
                           $"데이터 스키마 v{AppHost.App.Db.SchemaVersion()} · 동기화 형식 v{CalendarFolderLayout.FormatVersion}"));
 
         Content = new ScrollView { Content = page };
@@ -104,7 +105,7 @@ public sealed class SettingsPage : ContentPage
     {
         var ctx = AppHost.Context;
         var am = (Android.App.AlarmManager)ctx.GetSystemService(Android.Content.Context.AlarmService)!;
-        bool exact = Android.OS.Build.VERSION.SdkInt < Android.OS.BuildVersionCodes.S || am.CanScheduleExactAlarms();
+        bool exact = !OperatingSystem.IsAndroidVersionAtLeast(31) || am.CanScheduleExactAlarms();
         var nm = (Android.App.NotificationManager)ctx.GetSystemService(Android.Content.Context.NotificationService)!;
         var next = AppHost.Reminders.Reschedule();
         return (nm.AreNotificationsEnabled() ? "알림 허용됨" : "⚠ 알림이 꺼져 있습니다 (Android 설정 → 앱 → M-MobileCal → 알림)")
@@ -118,7 +119,7 @@ public sealed class SettingsPage : ContentPage
         _updateStatus.Text = "확인하는 중…";
         AppVersion.TryParse(AppInfo.Current.VersionString, out var current);
         string? token = await new SecureTokenStore().GetAsync();
-        var checker = new UpdateChecker(Http);
+        var checker = new UpdateChecker(AppHost.Http);
         var update = await checker.CheckAsync(Prefs.UpdateRepo, token, current, Prefs.BetaUpdates, CancellationToken.None);
         if (update is null) { _updateStatus.Text = $"최신 버전입니다 ({current})."; return; }
         _updateStatus.Text = $"새 버전 {update.Version}";

@@ -10,13 +10,10 @@ namespace MobileCal.App;
 /// </summary>
 public static class GitHubTransport
 {
-    private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromMinutes(10) };
     private static readonly object Lock = new();
     private static (string Key, GitHubApiFolder Folder)? _current;
 
-    public static Func<SyncConfig, string, ICalendarFolderRemote>? Factory => Create;
-
-    private static ICalendarFolderRemote Create(SyncConfig cfg, string token)
+    public static ICalendarFolderRemote Create(SyncConfig cfg, string token)
     {
         if (!DeskCal.Sync.GitHubRepo.TryParse(cfg.RepoUrl, out var repo))
             throw new GitException("저장소 주소를 이해할 수 없습니다. https://github.com/아이디/저장소 형식으로 입력하세요.");
@@ -25,7 +22,7 @@ public static class GitHubTransport
         {
             if (_current is { } c && c.Key == key) return c.Folder;
             string cacheDir = Path.Combine(AppHost.App.SyncDir, "blob-cache");
-            var folder = new GitHubApiFolder(Http, new GitHubFolderOptions(repo, cfg.Folder, token, cacheDir));
+            var folder = new GitHubApiFolder(AppHost.Http, new GitHubFolderOptions(repo, cfg.Folder, token, cacheDir));
             _current = (key, folder);
             return folder;
         }

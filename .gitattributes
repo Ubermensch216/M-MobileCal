@@ -3,7 +3,3 @@
 
 # cmd.exe misreads batch files with LF line endings.
 *.cmd text eol=crlf
-
-# Files compared byte for byte (copies of the sync-format golden files): never convert their line endings.
-src/MobileCal.App/Resources/Raw/sync-fixtures/** -text
-tests/MobileCal.Tests/fixtures/** -text

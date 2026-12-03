@@ -1,5 +1,4 @@
 using DeskCal.Core;
-using MobileCal.App.Controls;
 using MobileCal.Services;
 
 namespace MobileCal.App.Pages;
@@ -117,7 +116,7 @@ public sealed class NotesPage : ListPage
         {
             string preview = n.Content.Replace('\n', ' ');
             List.Add(Ui.Row(string.IsNullOrWhiteSpace(n.Title) ? "(제목 없음)" : n.Title, preview.Length > 60 ? preview[..60] + "…" : preview,
-                () => Navigation.PushAsync(new NoteEditorPage(n)), MonthDrawable.ParseColor(n.Color)));
+                () => Navigation.PushAsync(new NoteEditorPage(n)), Ui.ParseColor(n.Color)));
             List.Add(Ui.Separator());
         }
     }

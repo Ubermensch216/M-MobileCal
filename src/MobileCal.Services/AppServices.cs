@@ -29,7 +29,6 @@ public sealed class AppServices
         Countdowns = new CountdownRepository(Db, Clock);
         Notes = new NoteRepository(Db, Clock);
         Timetable = new TimetableRepository(Db, Clock);
-        History = new HistoryRepository(Db, Clock);
         Tags = new TagRepository(Db, Clock);
         ItemSeries = new ItemSeriesRepository(Db, Clock, isDayOff);
         EventSeries = new EventSeriesService(Db, Clock, isDayOff);
@@ -38,7 +37,6 @@ public sealed class AppServices
     }
 
     public string DataDir { get; }
-    public string DbPath => Db.Path;
     public string HolidaysPath => Path.Combine(DataDir, "holidays.json");
     public string BackupDir => Path.Combine(DataDir, "backup");
     public string SyncDir => Path.Combine(DataDir, "git-sync");
@@ -55,7 +53,6 @@ public sealed class AppServices
     public CountdownRepository Countdowns { get; }
     public NoteRepository Notes { get; }
     public TimetableRepository Timetable { get; }
-    public HistoryRepository History { get; }
     public TagRepository Tags { get; }
     public ItemSeriesRepository ItemSeries { get; }
     public EventSeriesService EventSeries { get; }

@@ -41,7 +41,7 @@ public sealed class App : Application
     /// <summary>The optional lock: covers the calendar until fingerprint/face/screen lock succeeds.</summary>
     private async Task EnsureUnlockedAsync()
     {
-        if (!Prefs.LockEnabled || _unlocked || MainActivity.Current is not { } activity) return;
+        if (!Prefs.LockEnabled || !BiometricLock.IsSupported || _unlocked || MainActivity.Current is not { } activity) return;
         var shell = Shell.Current;
         if (shell is null) return;
         var cover = new LockPage();

@@ -1,5 +1,4 @@
 using DeskCal.Core;
-using MobileCal.App.Controls;
 using MobileCal.Services;
 
 namespace MobileCal.App.Pages;
@@ -53,8 +52,8 @@ public sealed class DayPage : ContentPage
         var facts = new List<string> { Texts.LongDate(_day) };
         if (info.Lunar is { } l) facts.Add($"음력 {(l.IsLeapMonth ? "윤" : "")}{l.Month}월 {l.Day}일");
         _list.Add(Ui.Muted(string.Join(" · ", facts)));
-        foreach (var h in info.Holidays) _list.Add(new Label { Text = h.Name, TextColor = h.IsDayOff ? Ui.Red : Color.FromArgb("#F59E0B"), Margin = new Thickness(16, 0) });
-        if (info.Term is { } term) _list.Add(new Label { Text = $"{term.Name} {term.Kst:HH:mm}", TextColor = MonthDrawable.Green, Margin = new Thickness(16, 0) });
+        foreach (var h in info.Holidays) _list.Add(new Label { Text = h.Name, TextColor = h.IsDayOff ? Ui.Red : Ui.Orange, Margin = new Thickness(16, 0) });
+        if (info.Term is { } term) _list.Add(new Label { Text = $"{term.Name} {term.Kst:HH:mm}", TextColor = Ui.Green, Margin = new Thickness(16, 0) });
 
         _list.Add(Ui.Header("일정"));
         if (cell.Events.Count == 0) _list.Add(Ui.Muted("일정이 없습니다."));
@@ -65,10 +64,10 @@ public sealed class DayPage : ContentPage
             if (occ.IsMultiDay) when += $" ({Texts.DateWithWeekday(occ.Date)}~{Texts.DateWithWeekday(occ.EndDate)})";
             var rule = RecurrenceRule.From(e);
             if (rule.IsRepeating) when += " · ↻ " + Texts.Repeat(rule);
-            var reminders = app.Reminders.GetByOwner(DeskCal.Core.ReminderOwner.Event, e.Id);
+            var reminders = app.Reminders.GetByOwner(ReminderOwner.Event, e.Id);
             if (reminders.Count > 0) when += " · 🔔";
             _list.Add(Ui.Row(e.Title, when, () => Navigation.PushAsync(new EventEditorPage(e.Id, occ.Date)),
-                MonthDrawable.ParseColor(e.Color) ?? Ui.Accent, strike: e.Done));
+                Ui.ParseColor(e.Color) ?? Ui.Accent, strike: e.Done));
             _list.Add(Ui.Separator());
         }
 
@@ -81,11 +80,10 @@ public sealed class DayPage : ContentPage
             check.CheckedChanged += (_, e) => { app.Items.SetDone(it.Id, e.Value); AppHost.Edited(); };
             var marks = new List<string>();
             if (it.SeriesId is not null) marks.Add("↻ 반복");
-            if (app.Reminders.GetByOwner(DeskCal.Core.ReminderOwner.Item, it.Id) is { Count: > 0 } rs)
+            if (app.Reminders.GetByOwner(ReminderOwner.Item, it.Id) is { Count: > 0 } rs)
                 marks.Add("🔔 " + string.Join(", ", rs.Select(r => Texts.ReminderOffset(r.OffsetMinutes, true) + " " + (r.CustomTime ?? "09:00"))));
-            var row = Ui.Row(it.Content, marks.Count > 0 ? string.Join(" · ", marks) : null, () => ItemMenu(it), strike: it.Done, leading: check);
-            if (MonthDrawable.ParseColor(it.TextColor) is { } tc && row is Grid g && g.Children[1] is VerticalStackLayout v && v.Children[0] is Label lbl) lbl.TextColor = tc;
-            _list.Add(row);
+            _list.Add(Ui.Row(it.Content, marks.Count > 0 ? string.Join(" · ", marks) : null, () => ItemMenu(it), strike: it.Done, leading: check,
+                titleColor: Ui.ParseColor(it.TextColor)));
             _list.Add(Ui.Separator());
         }
 
@@ -97,17 +95,17 @@ public sealed class DayPage : ContentPage
         }
     }
 
-    private async Task AddItem()
+    private Task AddItem()
     {
         string text = _newItem.Text?.Trim() ?? "";
-        if (text.Length == 0) return;
+        if (text.Length == 0) return Task.CompletedTask;
         AppHost.App.Items.Add(CalendarMonth.Day(_day), text);
         _newItem.Text = "";
         AppHost.Edited();
-        await Task.CompletedTask;
+        return Task.CompletedTask;
     }
 
-    private async Task ItemMenu(DeskCal.Core.Item it)
+    private async Task ItemMenu(Item it)
     {
         var app = AppHost.App;
         string? choice = await DisplayActionSheetAsync(it.Content, "닫기", "삭제", "내용 고치기", "글자 색", "반복", "알림", "다른 날로 옮기기");
@@ -150,15 +148,15 @@ public sealed class DayPage : ContentPage
         }
     }
 
-    private async Task ItemReminders(DeskCal.Core.Item it)
+    private async Task ItemReminders(Item it)
     {
         var app = AppHost.App;
-        var current = app.Reminders.GetByOwner(DeskCal.Core.ReminderOwner.Item, it.Id);
+        var current = app.Reminders.GetByOwner(ReminderOwner.Item, it.Id);
         var options = new List<string> { "알림 없음" };
         options.AddRange(ItemReminderPresets.Select(o => Texts.ReminderOffset(o, true)));
         string? pick = await DisplayActionSheetAsync("알림 (지정한 시각에)", "취소", null, options.ToArray());
         if (pick is null or "취소") return;
-        if (pick == "알림 없음") { app.Reminders.ReplaceForOwner(DeskCal.Core.ReminderOwner.Item, it.Id, []); AppHost.Edited(); return; }
+        if (pick == "알림 없음") { app.Reminders.ReplaceForOwner(ReminderOwner.Item, it.Id, []); AppHost.Edited(); return; }
         int offset = ItemReminderPresets[options.IndexOf(pick) - 1];
         string initial = current.FirstOrDefault()?.CustomTime ?? "09:00";
         string? time = await DisplayPromptAsync("알림 시각", "HH:mm (예: 09:00)", "저장", "취소", initialValue: initial, maxLength: 5, keyboard: Keyboard.Numeric);
@@ -166,7 +164,7 @@ public sealed class DayPage : ContentPage
         if (!TimeOnly.TryParseExact(time.Trim(), "H:mm", out var t)) { await DisplayAlertAsync("알림", "시각은 09:00 형식으로 입력하세요.", "확인"); return; }
         var specs = current.Where(r => r.OffsetMinutes != offset).Select(r => (r.OffsetMinutes, r.CustomTime, r.Sound))
             .Append((offset, (string?)Texts.Time(t), (string?)null)).ToList();
-        app.Reminders.ReplaceForOwner(DeskCal.Core.ReminderOwner.Item, it.Id, specs);
+        app.Reminders.ReplaceForOwner(ReminderOwner.Item, it.Id, specs);
         AppHost.Edited();
     }
 }

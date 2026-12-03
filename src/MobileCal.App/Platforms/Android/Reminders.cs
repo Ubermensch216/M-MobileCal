@@ -20,7 +20,7 @@ public sealed class AndroidAlarms(Context context) : IAlarmSink
     {
         var am = (AlarmManager)context.GetSystemService(Context.AlarmService)!;
         long ms = new DateTimeOffset(localTime).ToUnixTimeMilliseconds();
-        bool exact = Build.VERSION.SdkInt < BuildVersionCodes.S || am.CanScheduleExactAlarms();
+        bool exact = !OperatingSystem.IsAndroidVersionAtLeast(31) || am.CanScheduleExactAlarms();
         if (exact) am.SetExactAndAllowWhileIdle(AlarmType.RtcWakeup, ms, Intent());
         else am.SetAndAllowWhileIdle(AlarmType.RtcWakeup, ms, Intent());        // permission withdrawn: still ring, a little late
     }

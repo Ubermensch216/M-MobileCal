@@ -1,7 +1,5 @@
-using System.Reflection;
 using System.Text;
 using DeskCal.Core;
-using MobileCal.App.Controls;
 using MobileCal.Services;
 
 namespace MobileCal.App.Pages;
@@ -39,18 +37,18 @@ public sealed class QuickInputPage : ContentPage
         _input.Focus();
     }
 
-    private async Task Parse()
+    private Task Parse()
     {
         _card.Children.Clear();
         string text = _input.Text?.Trim() ?? "";
-        if (text.Length == 0) return;
+        if (text.Length == 0) return Task.CompletedTask;
         var result = QuickInput.Parse(text, AppHost.App.Today);
         _draft = QuickInput.ToDraft(result.Event);
         if (_draft is null)
         {
             _card.Add(Ui.Muted(result.Problem ?? "날짜를 찾지 못했습니다."));
             _card.Add(Ui.Plain("일정 편집기에서 입력", () => Navigation.PushAsync(new EventEditorPage(null, _fallbackDay))));
-            return;
+            return Task.CompletedTask;
         }
         var border = new Border
         {
@@ -75,7 +73,7 @@ public sealed class QuickInputPage : ContentPage
             await Ui.Toast("추가했습니다: " + _draft!.Title);
             await Navigation.PopAsync();
         }));
-        await Task.CompletedTask;
+        return Task.CompletedTask;
     }
 }
 
@@ -89,12 +87,10 @@ public sealed class SearchPage : ContentPage
         var bar = new SearchBar { Placeholder = "할 일·일정 검색 (#태그도 가능)" };
         bar.SearchButtonPressed += (_, _) => Run(bar.Text);
         bar.TextChanged += (_, e) => { if ((e.NewTextValue ?? "").Length >= 2) Run(e.NewTextValue); };
-        Content = new Grid
-        {
-            RowDefinitions = [new(GridLength.Auto), new(GridLength.Star)],
-            Children = { bar, new ScrollView { Content = _results } },
-        };
-        Grid.SetRow((BindableObject)((Grid)Content).Children[1], 1);
+        var root = new Grid { RowDefinitions = [new(GridLength.Auto), new(GridLength.Star)] };
+        root.Add(bar, 0, 0);
+        root.Add(new ScrollView { Content = _results }, 0, 1);
+        Content = root;
     }
 
     private void Run(string? text)
@@ -162,7 +158,7 @@ public sealed class TimetablePage : ContentPage
                 bool now = day == today && current == s.Number;
                 var box = new Border
                 {
-                    BackgroundColor = (MonthDrawable.ParseColor(cell?.Color) ?? Colors.Gray).WithAlpha(cell is null ? 0.08f : 0.25f),
+                    BackgroundColor = (Ui.ParseColor(cell?.Color) ?? Colors.Gray).WithAlpha(cell is null ? 0.08f : 0.25f),
                     Stroke = now ? Ui.Accent : Colors.Transparent, StrokeThickness = now ? 2 : 0,
                     Content = new Label { Text = cell is null ? "" : cell.Subject + (string.IsNullOrEmpty(cell.Room) ? "" : "\n" + cell.Room), FontSize = 12, HorizontalTextAlignment = TextAlignment.Center, VerticalTextAlignment = TextAlignment.Center },
                 };
@@ -221,9 +217,9 @@ public sealed class SelfCheckPage : ContentPage
                 list.Add(new Label
                 {
                     Text = failed == 0 ? $"✓ {results.Count}개 항목이 모두 PC와 같습니다." : $"✗ {failed}개 항목이 PC와 다릅니다.",
-                    FontSize = 17, FontAttributes = FontAttributes.Bold, TextColor = failed == 0 ? MonthDrawable.Green : Ui.Red, Margin = new Thickness(16, 16, 16, 4),
+                    FontSize = 17, FontAttributes = FontAttributes.Bold, TextColor = failed == 0 ? Ui.Green : Ui.Red, Margin = new Thickness(16, 16, 16, 4),
                 });
-                list.Add(Ui.Muted($"스키마 v{AppHost.App.Db.SchemaVersion()} · DeskCal {DeskCalVersion} · 앱 {AppInfo.Current.VersionString}"));
+                list.Add(Ui.Muted($"스키마 v{AppHost.App.Db.SchemaVersion()} · DeskCal {AppHost.DeskCalVersion} · 앱 {AppInfo.Current.VersionString}"));
                 foreach (var g in results.GroupBy(r => r.Group))
                 {
                     list.Add(Ui.Header(g.Key));
@@ -234,11 +230,8 @@ public sealed class SelfCheckPage : ContentPage
         });
     }
 
-    private static string DeskCalVersion =>
-        typeof(DeskCal.Core.GitMerge).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "?";
-
     /// <summary>The golden files embedded at build time from M-DeskCal (logical name "fixtures/&lt;relative path&gt;").</summary>
-    internal static IReadOnlyDictionary<string, string> LoadFixtures()
+    private static IReadOnlyDictionary<string, string> LoadFixtures()
     {
         var asm = typeof(SelfCheckPage).Assembly;
         var files = new Dictionary<string, string>(StringComparer.Ordinal);

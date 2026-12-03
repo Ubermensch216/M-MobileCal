@@ -63,6 +63,19 @@
 
 ## 시험 결과 기록
 
+### 2026-12-03 · Android 에뮬레이터(API 36, x86_64) · 앱 0.1.0 (**릴리스 빌드**, `TrimMode=full`, 디버그 키 서명)
+
+`dotnet publish ... -c Release -p:ReleaseRid=android-x64`로 만든 APK를 기존 설치 위에 `adb install -r`.
+
+| 항목 | 결과 |
+|---|---|
+| PC 단위 테스트 | ✓ 27개 통과 |
+| 설치 후 기존 데이터·동기화 설정 유지, 월 달력 표시 | ✓ |
+| 수동 동기화(실제 GitHub 저장소) | ✓ 받음 1 |
+| 자체 점검 (24개 항목) | ✓ 전부 일치 |
+| 날짜 화면(일정·할 일, 할 일 글자 색), 설정 화면(알림 상태, 버전 정보) | ✓ |
+| arm64 배포 APK 크기 | 15.0 MB (이전 17.5 MB) |
+
 ### 2026-12-03 · Android 에뮬레이터(AVD `mobilecal-test`, API 36, x86_64) · 앱 0.1.0 (디버그 빌드)
 
 `tools\setup-test-env.ps1`로 설치한 환경에서 `tools\test.ps1 -Device -Headless` 실행.

@@ -1,3 +1,4 @@
+using System.Reflection;
 using Android.Content;
 using MobileCal.Services;
 using MobileCal.Services.Reminders;
@@ -17,6 +18,12 @@ public static class AppHost
     private static ReminderScheduler? _reminders;
 
     public static Context Context => Android.App.Application.Context;
+
+    /// <summary>The one HttpClient of the process (GitHub sync and update downloads).</summary>
+    public static readonly HttpClient Http = new() { Timeout = TimeSpan.FromMinutes(10) };
+
+    public static string DeskCalVersion =>
+        typeof(DeskCal.Core.GitMerge).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "?";
 
     public static AppServices App
     {
@@ -39,7 +46,7 @@ public static class AppHost
         {
             lock (Lock)
             {
-                return _sync ??= new SyncCoordinator(App, new SecureTokenStore(), GitHubTransport.Factory);
+                return _sync ??= new SyncCoordinator(App, new SecureTokenStore(), GitHubTransport.Create);
             }
         }
     }

@@ -149,7 +149,7 @@ public sealed class MonthPage : ContentPage
             _weekdays.Add(new Label
             {
                 Text = Texts.Weekday(day), FontSize = 12, HorizontalTextAlignment = TextAlignment.Center,
-                TextColor = day == DayOfWeek.Sunday ? MonthDrawable.Red : day == DayOfWeek.Saturday ? MonthDrawable.Blue : null,
+                TextColor = day == DayOfWeek.Sunday ? Ui.Red : day == DayOfWeek.Saturday ? Ui.Blue : null,
             }, i);
         }
 

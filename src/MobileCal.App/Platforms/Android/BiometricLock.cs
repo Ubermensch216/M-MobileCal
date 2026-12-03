@@ -7,18 +7,23 @@ namespace MobileCal.App;
 /// <summary>The optional app lock: fingerprint/face or the screen lock (PIN, pattern) on Android 11+, biometrics only before.</summary>
 public static class BiometricLock
 {
+    /// <summary>BiometricPrompt exists from Android 9 (API 28); below that the lock is not offered.</summary>
+    public static bool IsSupported => OperatingSystem.IsAndroidVersionAtLeast(28);
+
     public static Task<bool> AuthenticateAsync(Android.App.Activity activity)
     {
+        if (!OperatingSystem.IsAndroidVersionAtLeast(28)) return Task.FromResult(true);
         var done = new TaskCompletionSource<bool>();
+        var executor = ContextCompat.GetMainExecutor(activity)!;
         var builder = new BiometricPrompt.Builder(activity)
             .SetTitle("M-MobileCal 잠금 해제")
             .SetSubtitle("달력 내용을 보려면 본인 확인이 필요합니다");
-        if (Build.VERSION.SdkInt >= BuildVersionCodes.R)
+        if (OperatingSystem.IsAndroidVersionAtLeast(30))
             builder.SetAllowedAuthenticators((int)(BiometricManagerAuthenticators.BiometricWeak | BiometricManagerAuthenticators.DeviceCredential));
         else
-            builder.SetNegativeButton("취소", ContextCompat.GetMainExecutor(activity), new Dismiss(done));
+            builder.SetNegativeButton("취소", executor, new Dismiss(done));
         var prompt = builder.Build();
-        prompt.Authenticate(new CancellationSignal(), ContextCompat.GetMainExecutor(activity), new Callback(done));
+        prompt.Authenticate(new CancellationSignal(), executor, new Callback(done));
         return done.Task;
     }
 

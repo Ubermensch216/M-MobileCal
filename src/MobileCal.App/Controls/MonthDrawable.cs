@@ -1,5 +1,6 @@
 using DeskCal.Core;
 using Microsoft.Maui.Graphics;
+using MobileCal.App.Pages;
 using MobileCal.Services;
 using Font = Microsoft.Maui.Graphics.Font;
 
@@ -22,8 +23,7 @@ public sealed class MonthDrawable : IDrawable
 
     private const float DateSize = 13, SmallSize = 9.5f, LineSize = 10.5f, LineHeight = 14, Pad = 3;
 
-    public static readonly Color Red = Color.FromArgb("#E5484D"), Blue = Color.FromArgb("#3B82F6"), Green = Color.FromArgb("#2E9E5B"),
-        Accent = Color.FromArgb("#2F6FDE");
+    private static readonly Color Red = Ui.Red, Blue = Ui.Blue, Green = Ui.Green, Accent = Ui.Accent;
 
     private Color Text => Dark ? Color.FromArgb("#E5E7EB") : Color.FromArgb("#111827");
     private Color Muted => Dark ? Color.FromArgb("#6B7280") : Color.FromArgb("#9CA3AF");
@@ -84,7 +84,7 @@ public sealed class MonthDrawable : IDrawable
         if (cell.Annotation is { } note)
         {
             c.FontSize = _fontSize = SmallSize;
-            c.FontColor = (cell.Info.HolidayName is not null ? Red : cell.Info.FestivalName is not null ? Color.FromArgb("#F59E0B") : Green).WithAlpha(alpha);
+            c.FontColor = (cell.Info.HolidayName is not null ? Red : cell.Info.FestivalName is not null ? Ui.Orange : Green).WithAlpha(alpha);
             DrawLine(c, note, new RectF(r.X + Pad, y, r.Width - 2 * Pad, 12));
             y += 12;
         }
@@ -92,9 +92,9 @@ public sealed class MonthDrawable : IDrawable
         // events as coloured bars, then open/done to-dos; "+n" when they do not fit
         var lines = new List<(string Text, Color? Bar, bool Done, Color? TextColor)>();
         foreach (var e in cell.Events)
-            lines.Add(((e.StartTime is { } t && e.Date == cell.Date ? Texts.Time(t) + " " : "") + e.Event.Title, ParseColor(e.Event.Color) ?? Accent, e.Event.Done, null));
+            lines.Add(((e.StartTime is { } t && e.Date == cell.Date ? Texts.Time(t) + " " : "") + e.Event.Title, Ui.ParseColor(e.Event.Color) ?? Accent, e.Event.Done, null));
         foreach (var it in cell.Items.Where(i => !i.IsJournal))
-            lines.Add((it.Content.Split('\n')[0], null, it.Done, ParseColor(it.TextColor)));
+            lines.Add((it.Content.Split('\n')[0], null, it.Done, Ui.ParseColor(it.TextColor)));
 
         int fit = Math.Max(0, (int)((r.Bottom - y - 2) / LineHeight));
         int shown = lines.Count > fit ? Math.Max(0, fit - 1) : lines.Count;
@@ -152,7 +152,4 @@ public sealed class MonthDrawable : IDrawable
         int i = row * 7 + col;
         return col is >= 0 and < 7 && row >= 0 && i < m.Cells.Count ? m.Cells[i].Date : null;
     }
-
-    public static Color? ParseColor(string? hex) =>
-        !string.IsNullOrWhiteSpace(hex) && Color.TryParse(hex, out var c) ? c : null;
 }

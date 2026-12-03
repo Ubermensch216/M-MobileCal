@@ -6,7 +6,6 @@
     <RootNamespace>MobileCal.App</RootNamespace>
     <UseMaui>true</UseMaui>
     <SingleProject>true</SingleProject>
-    <MauiXamlInflator>SourceGen</MauiXamlInflator>
 
     <ApplicationTitle>M-MobileCal</ApplicationTitle>
     <!-- Fixed for good together with the signing key (BUILD_PLAN.md 2.2): updates and developer verification depend on it. -->
@@ -22,8 +21,14 @@
   <PropertyGroup Condition="'$(Configuration)' == 'Release'">
     <!-- Installed directly (GitHub Releases), not from a store: an APK, not an AAB. -->
     <AndroidPackageFormat>apk</AndroidPackageFormat>
-    <RuntimeIdentifiers>android-arm64</RuntimeIdentifiers>
+    <!-- Phones are arm64. -p:ReleaseRid=android-x64 builds the same release for the x64 emulator (a global RuntimeIdentifiers
+         would also reach the DeskCal libraries, which are not Android projects). -->
+    <ReleaseRid Condition="'$(ReleaseRid)' == ''">android-arm64</ReleaseRid>
+    <RuntimeIdentifiers>$(ReleaseRid)</RuntimeIdentifiers>
     <AndroidLinkTool>r8</AndroidLinkTool>
+    <!-- Trim every assembly, not only the framework: the UI is code-only (no XAML, no string bindings) and DeskCal's JSON
+         is source-generated, so nothing is reached by reflection. Check "더보기 → 자체 점검" on a device after changing this. -->
+    <TrimMode>full</TrimMode>
   </PropertyGroup>
 
   <!-- Release signing: tools/package-android.ps1 passes the keystore through environment variables (never committed). -->
@@ -38,8 +43,8 @@
   <ItemGroup>
     <MauiIcon Include="Resources\AppIcon\appicon.svg" ForegroundFile="Resources\AppIcon\appiconfg.svg" Color="#2F6FDE" />
     <MauiSplashScreen Include="Resources\Splash\splash.svg" Color="#2F6FDE" BaseSize="128,128" />
-    <MauiFont Include="Resources\Fonts\*" />
-    <MauiAsset Include="Resources\Raw\**" LogicalName="%(RecursiveDir)%(Filename)%(Extension)" />
+    <!-- Only the bold digits of the month grid use a bundled font; everything else is the system font (Korean glyphs). -->
+    <MauiFont Include="Resources\Fonts\OpenSans-Semibold.ttf" />
   </ItemGroup>
 
   <!-- M-DeskCal's golden sync-format files, for the self-check screen (read → write must give the same bytes on the phone). -->

@@ -5,8 +5,8 @@ namespace MobileCal.App.Pages;
 /// <summary>Small builders so the code-only pages stay readable.</summary>
 internal static class Ui
 {
-    public static readonly Color Accent = Color.FromArgb("#2F6FDE");
-    public static readonly Color Red = Color.FromArgb("#E5484D");
+    public static readonly Color Accent = Color.FromArgb("#2F6FDE"), Red = Color.FromArgb("#E5484D"), Blue = Color.FromArgb("#3B82F6"),
+        Green = Color.FromArgb("#2E9E5B"), Orange = Color.FromArgb("#F59E0B");
 
     public static readonly (string Name, string? Hex)[] Palette =
     [
@@ -37,11 +37,14 @@ internal static class Ui
         return b;
     }
 
+    public static Color? ParseColor(string? hex) =>
+        !string.IsNullOrWhiteSpace(hex) && Color.TryParse(hex, out var c) ? c : null;
+
     /// <summary>A tappable row: title, optional detail, optional leading colour dot.</summary>
-    public static View Row(string title, string? detail, Func<Task>? onTap, Color? dot = null, bool strike = false, View? leading = null)
+    public static View Row(string title, string? detail, Func<Task>? onTap, Color? dot = null, bool strike = false, View? leading = null, Color? titleColor = null)
     {
         var text = new VerticalStackLayout { Spacing = 1, VerticalOptions = LayoutOptions.Center };
-        text.Add(new Label { Text = title, FontSize = 15, TextDecorations = strike ? TextDecorations.Strikethrough : TextDecorations.None, Opacity = strike ? 0.55 : 1, LineBreakMode = LineBreakMode.TailTruncation, MaxLines = 2 });
+        text.Add(new Label { Text = title, TextColor = titleColor, FontSize = 15, TextDecorations = strike ? TextDecorations.Strikethrough : TextDecorations.None, Opacity = strike ? 0.55 : 1, LineBreakMode = LineBreakMode.TailTruncation, MaxLines = 2 });
         if (!string.IsNullOrEmpty(detail)) text.Add(new Label { Text = detail, FontSize = 12, Opacity = 0.6 });
         var grid = new Grid { ColumnDefinitions = [new(GridLength.Auto), new(GridLength.Star)], ColumnSpacing = 10, Padding = new Thickness(16, 10), MinimumHeightRequest = 48 };
         if (leading is not null) grid.Add(leading, 0);
@@ -84,8 +87,6 @@ internal static class Ui
             if (Shell.Current?.CurrentPage is { } page) await page.DisplayAlertAsync("오류", ex.Message, "확인");
         }
     }
-
-    public static Page? CurrentPage => Shell.Current?.CurrentPage;
 
     public static Task Toast(string message) =>
         MainThread.InvokeOnMainThreadAsync(() => Android.Widget.Toast.MakeText(AppHost.Context, message, Android.Widget.ToastLength.Short)!.Show());

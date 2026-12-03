@@ -38,7 +38,7 @@ public static class ApkInstaller
         }
         var callback = PendingIntent.GetBroadcast(context, sessionId,
             new Intent(context, typeof(InstallResultReceiver)).SetAction(InstallResultReceiver.Action),
-            PendingIntentFlags.UpdateCurrent | PendingIntentFlags.Mutable);       // the installer fills in the status extras
+            PendingIntentFlags.UpdateCurrent | (OperatingSystem.IsAndroidVersionAtLeast(31) ? PendingIntentFlags.Mutable : 0));   // the installer fills in the status extras
         session.Commit(callback!.IntentSender!);
     }
 }
@@ -55,7 +55,7 @@ public sealed class InstallResultReceiver : BroadcastReceiver
         if (status == PackageInstallStatus.PendingUserAction)
         {
             // Android asks the user to confirm the update
-            var confirm = Build.VERSION.SdkInt >= BuildVersionCodes.Tiramisu
+            var confirm = OperatingSystem.IsAndroidVersionAtLeast(33)
                 ? (Intent?)intent.GetParcelableExtra(Intent.ExtraIntent, Java.Lang.Class.FromType(typeof(Intent)))
 #pragma warning disable CA1422
                 : (Intent?)intent.GetParcelableExtra(Intent.ExtraIntent);

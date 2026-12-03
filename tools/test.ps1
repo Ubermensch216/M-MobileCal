@@ -58,6 +58,10 @@ if (-not $devices) {
 $serial = $devices[0]
 Write-Host "기기: $serial"
 
-& dotnet build (Join-Path $root 'src\MobileCal.App') -f net10.0-android -t:Run "-p:AndroidSdkDirectory=$env:ANDROID_HOME" "-p:JavaSdkDirectory=$env:JAVA_HOME" "-p:AdbTarget=-s $serial"
+# Some JDK installers set JAVA_HOME with a trailing '\'. Windows PowerShell 5.1 then passes ...\" to dotnet, which escapes
+# the closing quote and merges the next argument into this one (MSB1008).
+$androidSdk = $env:ANDROID_HOME.TrimEnd('\')
+$javaSdk = $env:JAVA_HOME.TrimEnd('\')
+& dotnet build (Join-Path $root 'src\MobileCal.App') -f net10.0-android -t:Run "-p:AndroidSdkDirectory=$androidSdk" "-p:JavaSdkDirectory=$javaSdk" "-p:AdbTarget=-s $serial"
 if ($LASTEXITCODE -ne 0) { throw '앱 빌드·설치 실패' }
 Write-Host "앱을 실행했습니다. 확인 항목: docs\TEST_CHECKLIST.md" -ForegroundColor Green
