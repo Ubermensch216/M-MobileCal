@@ -71,7 +71,9 @@ public sealed class App : Application
         {
             if (Shell.Current is null) return;
             await Shell.Current.GoToAsync("//month");
-            await Shell.Current.Navigation.PushAsync(new DayPage(day));
+            await Shell.Current.Navigation.PopToRootAsync(false);
+            if (Shell.Current.CurrentPage is MonthPage monthPage) monthPage.OpenDay(day);
+            else await Shell.Current.Navigation.PushAsync(new DayPage(day));
         });
 
     /// <summary>Light, dark or the phone's own, for the app and the widgets.</summary>
@@ -113,7 +115,6 @@ public sealed class App : Application
         if (_backToSettings)
             await Ui.Guard(async () =>
             {
-                await shell.GoToAsync("//more", false);
                 await shell.Navigation.PushAsync(new SettingsPage(), false);
             });
         _restyling = false;
@@ -125,17 +126,9 @@ public sealed class AppShell : Shell
     public AppShell()
     {
         FlyoutBehavior = FlyoutBehavior.Disabled;
-        Shell.SetTabBarIsVisible(this, true);
-        var tabs = new TabBar();
-        tabs.Items.Add(Tab("달력", "month", () => new MonthPage()));
-        tabs.Items.Add(Tab("디데이", "countdowns", () => new CountdownsPage()));
-        tabs.Items.Add(Tab("메모", "notes", () => new NotesPage()));
-        tabs.Items.Add(Tab("더보기", "more", () => new MorePage()));
-        Items.Add(tabs);
+        Shell.SetTabBarIsVisible(this, false);
+        Items.Add(new ShellContent { Title = "달력", Route = "month", ContentTemplate = new DataTemplate(() => new MonthPage()) });
     }
-
-    private static ShellContent Tab(string title, string route, Func<Page> make) =>
-        new() { Title = title, Route = route, ContentTemplate = new DataTemplate(make) };
 }
 
 /// <summary>The three text sizes of the settings screen.</summary>
@@ -188,5 +181,33 @@ public static class Prefs
     {
         get => Math.Clamp(Preferences.Default.Get("widget_opacity", 100), 0, 100);
         set => Preferences.Default.Set("widget_opacity", Math.Clamp(value, 0, 100));
+    }
+
+    public static HashSet<string> HiddenTopicIds
+    {
+        get
+        {
+            string raw = Preferences.Default.Get("filter_hidden_topics", "");
+            return string.IsNullOrEmpty(raw) ? [] : raw.Split('\n', StringSplitOptions.RemoveEmptyEntries).ToHashSet(StringComparer.Ordinal);
+        }
+        set => Preferences.Default.Set("filter_hidden_topics", string.Join('\n', value));
+    }
+
+    public static bool FilterIncludeUntagged
+    {
+        get => Preferences.Default.Get("filter_untagged", true);
+        set => Preferences.Default.Set("filter_untagged", value);
+    }
+
+    public static bool FilterIncludeTodos
+    {
+        get => Preferences.Default.Get("filter_todos", true);
+        set => Preferences.Default.Set("filter_todos", value);
+    }
+
+    public static bool FilterShowHolidays
+    {
+        get => Preferences.Default.Get("filter_holidays", true);
+        set => Preferences.Default.Set("filter_holidays", value);
     }
 }

@@ -40,6 +40,33 @@ public sealed class CalendarMonthTests : IDisposable
         Assert.True(m.Find(new DateOnly(2026, 12, 25))!.IsRedDay);
         Assert.False(m.Find(new DateOnly(2026, 11, 30))!.InMonth);
     }
+
+    [Fact]
+    public void Filter_limits_events_to_selected_topics_and_controls_todos_and_holidays()
+    {
+        var app = _f.App;
+        var work = app.Tags.GetOrCreate("업무");
+        var home = app.Tags.GetOrCreate("개인");
+        app.EventSeries.Create(new EventDraft("보고", "", new DateOnly(2026, 12, 5), null, null, null, RecurrenceRule.None, null, [], TagIds: [work.Id]));
+        app.EventSeries.Create(new EventDraft("저녁", "", new DateOnly(2026, 12, 5), null, null, null, RecurrenceRule.None, null, [], TagIds: [home.Id]));
+        app.EventSeries.Create(new EventDraft("기타", "", new DateOnly(2026, 12, 5), null, null, null, RecurrenceRule.None, null, []));
+        app.Items.Add("2026-12-05", "우유 사기");
+
+        var onlyWork = CalendarMonth.Build(app, 2026, 12, filter: new CalendarFilter(
+            ShowAll: false, TopicIds: new HashSet<string> { work.Id }, IncludeUntagged: false, IncludeTodos: false, ShowHolidays: false));
+        var fifth = onlyWork.Find(new DateOnly(2026, 12, 5))!;
+        Assert.Equal(["보고"], fifth.Events.Select(e => e.Event.Title));
+        Assert.Empty(fifth.Items);
+        Assert.False(onlyWork.Find(new DateOnly(2026, 12, 25))!.IsRedDay);
+        Assert.Null(onlyWork.Find(new DateOnly(2026, 12, 25))!.Annotation);
+
+        var workAndUntagged = CalendarMonth.Build(app, 2026, 12, filter: new CalendarFilter(
+            ShowAll: false, TopicIds: new HashSet<string> { work.Id }, IncludeUntagged: true, IncludeTodos: true, ShowHolidays: true));
+        var fifth2 = workAndUntagged.Find(new DateOnly(2026, 12, 5))!;
+        Assert.Equal(["기타", "보고"], fifth2.Events.Select(e => e.Event.Title).OrderBy(x => x).ToArray());
+        Assert.Single(fifth2.Items);
+        Assert.True(workAndUntagged.Find(new DateOnly(2026, 12, 25))!.IsRedDay);
+    }
 }
 
 public sealed class MonthWidgetLayoutTests : IDisposable

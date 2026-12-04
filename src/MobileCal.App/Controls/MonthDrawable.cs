@@ -14,10 +14,13 @@ public sealed class MonthDrawable : IDrawable
 {
     public CalendarMonth? Month { get; set; }
     public bool Dark { get; set; }
+    public bool Compact { get; set; }
     public DateOnly? Selected { get; set; }
     public float RowHeight { get; set; } = 96;
     /// <summary>The settings' text size (a canvas does not follow the activity's font scale).</summary>
     public float TextScale { get; set; } = 1;
+
+    private float _lastRowHeight = 96;
 
     // ICanvas.Font/FontSize can only be set, not read: remember what was set to measure text
     private Font _font = Font.Default;
@@ -38,21 +41,101 @@ public sealed class MonthDrawable : IDrawable
 
     public void Draw(ICanvas canvas, RectF rect)
     {
-        if (Month is not { } m) return;
+        if (Month is not { } m || m.Rows <= 0) return;
         float w = rect.Width / 7;
+        float rowH = rect.Height > 0 ? rect.Height / m.Rows : RowHeight;
+        _lastRowHeight = rowH;
         canvas.Antialias = true;
         for (int i = 0; i < m.Cells.Count; i++)
         {
             var cell = m.Cells[i];
-            var r = new RectF(rect.X + (i % 7) * w, rect.Y + (i / 7) * RowHeight, w, RowHeight);
+            var r = new RectF(rect.X + (i % 7) * w, rect.Y + (i / 7) * rowH, w, rowH);
             canvas.SaveState();
             canvas.ClipRectangle(r);
-            DrawCell(canvas, r, cell);
+            if (Compact) DrawCompactCell(canvas, r, cell);
+            else DrawCell(canvas, r, cell);
             canvas.RestoreState();
         }
-        canvas.StrokeColor = Grid;
-        canvas.StrokeSize = 0.5f;
-        for (int row = 0; row <= m.Rows; row++) canvas.DrawLine(rect.X, rect.Y + row * RowHeight, rect.Right, rect.Y + row * RowHeight);
+        if (!Compact)
+        {
+            canvas.StrokeColor = Grid;
+            canvas.StrokeSize = 0.5f;
+            for (int row = 0; row <= m.Rows; row++) canvas.DrawLine(rect.X, rect.Y + row * rowH, rect.Right, rect.Y + row * rowH);
+        }
+    }
+
+    private void DrawCompactCell(ICanvas c, RectF r, DayCell cell)
+    {
+        float alpha = cell.InMonth ? 1f : 0.32f;
+        bool isSelected = Selected == cell.Date;
+        if (Ui.ParseColor(cell.Background) is { } background)
+        {
+            c.FillColor = background.WithAlpha(0.25f * alpha);
+            c.FillRectangle(r);
+        }
+
+        Color dateColor = cell.IsRedDay ? Red : cell.Date.DayOfWeek == DayOfWeek.Saturday ? Blue : Text;
+        float circleSize = Math.Min(Math.Min(r.Width - 6, r.Height * 0.58f), 28 * TextScale);
+        float cx = r.Center.X;
+        float cy = r.Y + Math.Max(circleSize / 2 + 2, r.Height * 0.36f);
+        var dateRect = new RectF(cx - circleSize / 2, cy - circleSize / 2, circleSize, circleSize);
+
+        if (cell.IsToday)
+        {
+            c.FillColor = Red;
+            c.FillEllipse(dateRect);
+            dateColor = Colors.White;
+            if (isSelected)
+            {
+                c.StrokeColor = Accent;
+                c.StrokeSize = 2f;
+                c.DrawEllipse(dateRect.X - 2, dateRect.Y - 2, dateRect.Width + 4, dateRect.Height + 4);
+            }
+        }
+        else if (isSelected)
+        {
+            c.FillColor = Accent.WithAlpha(0.18f);
+            c.FillEllipse(dateRect);
+            c.StrokeColor = Accent;
+            c.StrokeSize = 1.4f;
+            c.DrawEllipse(dateRect);
+        }
+
+        c.Font = _font = new Font("OpenSansSemibold");
+        c.FontSize = _fontSize = Math.Min(DateSize, circleSize * 0.56f);
+        c.FontColor = dateColor.WithAlpha(alpha);
+        c.DrawString(cell.Date.Day.ToString(System.Globalization.CultureInfo.InvariantCulture), dateRect, HorizontalAlignment.Center, VerticalAlignment.Center);
+
+        // colored dots for events and to-dos below the date number
+        var dots = new List<Color>();
+        foreach (var e in cell.Events)
+        {
+            var col = Ui.ParseColor(cell.ColorOf(e.Event)) ?? Accent;
+            dots.Add(e.Event.Done ? col.WithAlpha(0.4f) : col);
+            if (dots.Count == 4) break;
+        }
+        if (dots.Count < 4)
+        {
+            foreach (var it in cell.Items.Where(i => !i.IsJournal))
+            {
+                var col = Ui.ParseColor(it.TextColor) ?? Muted;
+                dots.Add(it.Done ? col.WithAlpha(0.4f) : col);
+                if (dots.Count == 4) break;
+            }
+        }
+        if (dots.Count > 0)
+        {
+            float dotR = Math.Min(2.4f * TextScale, 3.2f);
+            float spacing = dotR * 2.8f;
+            float totalW = (dots.Count - 1) * spacing;
+            float startX = cx - totalW / 2;
+            float dotY = Math.Min(r.Bottom - dotR - 2, dateRect.Bottom + dotR + 4);
+            for (int i = 0; i < dots.Count; i++)
+            {
+                c.FillColor = dots[i].WithAlpha(alpha);
+                c.FillCircle(startX + i * spacing, dotY, dotR);
+            }
+        }
     }
 
     private void DrawCell(ICanvas c, RectF r, DayCell cell)
@@ -162,10 +245,12 @@ public sealed class MonthDrawable : IDrawable
         c.DrawString(text, new RectF(r.X, r.Y + 1, r.Width, r.Height), h, VerticalAlignment.Top, TextFlow.ClipBounds);
     }
 
-    public DateOnly? HitTest(PointF p, float width)
+    public DateOnly? HitTest(PointF p, float width, float height = 0)
     {
-        if (Month is not { } m || width <= 0) return null;
-        int col = (int)(p.X / (width / 7)), row = (int)(p.Y / RowHeight);
+        if (Month is not { } m || width <= 0 || m.Rows <= 0) return null;
+        float rowH = height > 0 ? height / m.Rows : _lastRowHeight;
+        if (rowH <= 0) return null;
+        int col = (int)(p.X / (width / 7)), row = (int)(p.Y / rowH);
         int i = row * 7 + col;
         return col is >= 0 and < 7 && row >= 0 && i < m.Cells.Count ? m.Cells[i].Date : null;
     }
