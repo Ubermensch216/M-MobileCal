@@ -131,7 +131,7 @@ public sealed class MonthWidget : AppWidgetProvider
         views.SetImageViewResource(Resource.Id.month_bg, look.Pick(Resource.Drawable.widget_month_bg, Resource.Drawable.widget_month_bg_light, Resource.Drawable.widget_month_bg_dark));
         views.SetInt(Resource.Id.month_bg, "setImageAlpha", look.Alpha);
         look.Tint(views, Resource.Id.month_title, Resource.Color.widget_text);
-        look.Tint(views, Resource.Id.month_today, Resource.Color.widget_accent);
+        look.Tint(views, Resource.Id.month_today, Resource.Color.widget_text);
         look.TintIcon(views, Resource.Id.month_prev, Resource.Color.widget_text);
         look.TintIcon(views, Resource.Id.month_next, Resource.Color.widget_text);
         look.TintIcon(views, Resource.Id.month_settings, Resource.Color.widget_text);

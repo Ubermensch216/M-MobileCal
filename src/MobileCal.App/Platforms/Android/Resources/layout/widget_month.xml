@@ -38,7 +38,7 @@
                 android:paddingStart="8dp"
                 android:paddingEnd="8dp"
                 android:text="오늘"
-                android:textColor="@color/widget_accent"
+                android:textColor="@color/widget_text"
                 android:textSize="12sp"
                 android:visibility="gone" />
 

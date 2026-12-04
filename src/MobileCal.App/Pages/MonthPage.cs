@@ -28,7 +28,7 @@ public sealed class MonthPage : ContentPage
     // Top bar
     private readonly Label _title = new() { FontSize = 20, FontAttributes = FontAttributes.Bold, HorizontalTextAlignment = TextAlignment.Center };
     private readonly Label _filterSubtitle = new() { FontSize = 11, Opacity = 0.6, HorizontalTextAlignment = TextAlignment.Center, LineBreakMode = LineBreakMode.TailTruncation };
-    private readonly Button _todayBtn;
+    private readonly View _todayBtn;
     private readonly Button _collapseSplitBtn;
 
     // Split view bottom panel
@@ -88,13 +88,19 @@ public sealed class MonthPage : ContentPage
 
         // ---- Top bar ----
         var menuBtn = IconButton("☰", 22, () => _ = SetDrawerOpenAsync(true), "메뉴 열기");
-        _todayBtn = new Button
+        var todayLabel = new Label
         {
-            Text = "오늘", FontSize = 12, Padding = new Thickness(10, 0),
-            HeightRequest = 30 * Prefs.TextScale, CornerRadius = (int)(15 * Prefs.TextScale),
-            BackgroundColor = Ui.Accent, TextColor = Colors.White, VerticalOptions = LayoutOptions.Center,
+            Text = "오늘", FontSize = 13,
+            TextColor = dark ? Color.FromArgb("#E5E7EB") : Color.FromArgb("#111827"),
+            Padding = new Thickness(6, 8),
+            VerticalOptions = LayoutOptions.Center, HorizontalTextAlignment = TextAlignment.Center,
+            IsVisible = false,
         };
-        _todayBtn.Clicked += (_, _) => JumpToToday();
+        SemanticProperties.SetDescription(todayLabel, "오늘로 이동");
+        var todayTap = new TapGestureRecognizer();
+        todayTap.Tapped += (_, _) => JumpToToday();
+        todayLabel.GestureRecognizers.Add(todayTap);
+        _todayBtn = todayLabel;
 
         _collapseSplitBtn = IconButton("⊞", 18, CloseSplitView, "월 전체 보기");
         _collapseSplitBtn.IsVisible = false;
@@ -782,8 +788,7 @@ public sealed class MonthPage : ContentPage
         _filterSubtitle.Text = subtitle;
 
         bool onToday = (app.Today.Year, app.Today.Month) == (_year, _month) && (_selectedDay is null || _selectedDay == app.Today);
-        _todayBtn.IsEnabled = !onToday;
-        _todayBtn.Opacity = onToday ? 0.35 : 1;
+        _todayBtn.IsVisible = !onToday;
 
         _drawable.Month = month;
         _drawable.Dark = Application.Current?.RequestedTheme == AppTheme.Dark;
