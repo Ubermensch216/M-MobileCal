@@ -301,7 +301,7 @@ public sealed class MonthPage : ContentPage
 
         var drawerTop = new VerticalStackLayout { Spacing = 0, Children = { drawerHeader, new BoxView { HeightRequest = 0.5, Color = dividerColor }, _showAllBtn } };
 
-        // Drawer bottom menu bar (previously bottom TabBar: 달력, 디데이, 메모, 더보기)
+        // Drawer bottom menu bar: 달력, 디데이, 메모, 시간표
         var bottomBar = new Grid
         {
             ColumnDefinitions = [new(GridLength.Star), new(GridLength.Star), new(GridLength.Star), new(GridLength.Star)],
@@ -310,7 +310,7 @@ public sealed class MonthPage : ContentPage
         bottomBar.Add(DrawerMenuButton("📅", "달력", () => SetDrawerOpenAsync(false)), 0);
         bottomBar.Add(DrawerMenuButton("🎂", "디데이", () => NavigateFromDrawer(() => new CountdownsPage())), 1);
         bottomBar.Add(DrawerMenuButton("📝", "메모", () => NavigateFromDrawer(() => new NotesPage())), 2);
-        bottomBar.Add(DrawerMenuButton("⋯", "더보기", () => NavigateFromDrawer(() => new MorePage())), 3);
+        bottomBar.Add(DrawerMenuButton("🕒", "시간표", () => NavigateFromDrawer(() => new TimetablePage())), 3);
 
         var drawerBottom = new VerticalStackLayout
         {
@@ -545,7 +545,7 @@ public sealed class MonthPage : ContentPage
         if (_manualSyncing) return;
         if (!AppHost.Sync.Config.IsConfigured)
         {
-            ShowBanner("동기화가 설정되지 않았습니다 (메뉴 → 더보기 → 설정)");
+            ShowBanner("동기화가 설정되지 않았습니다 (메뉴 → ⚙ 설정)");
             return;
         }
         _manualSyncing = true;

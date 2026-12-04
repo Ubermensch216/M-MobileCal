@@ -150,26 +150,6 @@ public sealed class NoteEditorPage : ContentPage
     }
 }
 
-public sealed class MorePage : ContentPage
-{
-    public MorePage()
-    {
-        Title = "더보기";
-        var list = new VerticalStackLayout();
-        void Link(string title, string detail, Func<Page> make)
-        {
-            list.Add(Ui.Row(title, detail, () => Navigation.PushAsync(make())));
-            list.Add(Ui.Separator());
-        }
-        Link("빠른 입력", "\"내일 오후 3시 치과\"처럼 문장으로 일정 등록", () => new QuickInputPage(AppHost.App.Today));
-        Link("검색", "할 일과 일정 찾기", () => new SearchPage());
-        Link("시간표", "주간 수업 시간표", () => new TimetablePage());
-        Link("설정", "화면 · 동기화 · 알림 · 잠금 · 업데이트", () => new SettingsPage());
-        Link("자체 점검", "음력·절기·공휴일·동기화 형식이 PC와 같은지 확인", () => new SelfCheckPage());
-        Content = new ScrollView { Content = list };
-    }
-}
-
 /// <summary>Covers the screen until the app lock is passed.</summary>
 public sealed class LockPage : ContentPage
 {
