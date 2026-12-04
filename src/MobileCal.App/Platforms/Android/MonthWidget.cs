@@ -131,15 +131,15 @@ public sealed class MonthWidget : AppWidgetProvider
         views.SetImageViewResource(Resource.Id.month_bg, look.Pick(Resource.Drawable.widget_month_bg, Resource.Drawable.widget_month_bg_light, Resource.Drawable.widget_month_bg_dark));
         views.SetInt(Resource.Id.month_bg, "setImageAlpha", look.Alpha);
         look.Tint(views, Resource.Id.month_title, Resource.Color.widget_text);
-        look.Tint(views, Resource.Id.month_today, offset == 0 ? Resource.Color.widget_text : Resource.Color.widget_accent);
+        look.Tint(views, Resource.Id.month_today, Resource.Color.widget_accent);
         look.TintIcon(views, Resource.Id.month_prev, Resource.Color.widget_text);
         look.TintIcon(views, Resource.Id.month_next, Resource.Color.widget_text);
         look.TintIcon(views, Resource.Id.month_settings, Resource.Color.widget_text);
         look.TintIcon(views, Resource.Id.month_add, Resource.Color.widget_text);
         look.Size(views, Resource.Id.month_title, 17);
-        look.Size(views, Resource.Id.month_today, 14);
+        look.Size(views, Resource.Id.month_today, 11.9f);
         views.SetTextViewText(Resource.Id.month_title, $"{month.Year}. {month.Month:00}.");
-        views.SetViewVisibility(Resource.Id.month_today, Android.Views.ViewStates.Visible);
+        views.SetViewVisibility(Resource.Id.month_today, offset == 0 ? Android.Views.ViewStates.Gone : Android.Views.ViewStates.Visible);
 
         views.SetOnClickPendingIntent(Resource.Id.month_title, OpenApp(context, null, null));
         views.SetOnClickPendingIntent(Resource.Id.month_prev, Broadcast(context, id, ActionPrev, 1));
@@ -153,7 +153,7 @@ public sealed class MonthWidget : AppWidgetProvider
         {
             var day = (DayOfWeek)(((int)month.FirstDay + i) % 7);
             views.SetTextViewText(WeekdayIds[i], Texts.Weekday(day));
-            look.Tint(views, WeekdayIds[i], day == DayOfWeek.Sunday ? Resource.Color.widget_red : day == DayOfWeek.Saturday ? Resource.Color.widget_blue : Resource.Color.widget_muted);
+            look.Tint(views, WeekdayIds[i], day == DayOfWeek.Sunday ? Resource.Color.widget_red : day == DayOfWeek.Saturday ? Resource.Color.widget_blue : Resource.Color.widget_text);
             look.Size(views, WeekdayIds[i], 10);
         }
 

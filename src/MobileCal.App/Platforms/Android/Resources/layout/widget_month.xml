@@ -38,8 +38,9 @@
                 android:paddingStart="8dp"
                 android:paddingEnd="8dp"
                 android:text="오늘"
-                android:textColor="@color/widget_text"
-                android:textSize="14sp" />
+                android:textColor="@color/widget_accent"
+                android:textSize="12sp"
+                android:visibility="gone" />
 
             <LinearLayout
                 android:layout_width="wrap_content"
