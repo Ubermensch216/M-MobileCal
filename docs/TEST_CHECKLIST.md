@@ -65,6 +65,18 @@
 
 ## 시험 결과 기록
 
+### 2026-12-04 · Android 에뮬레이터(AVD `mobilecal-test`, API 36, x86_64) · 앱 0.1.2 (**릴리스 빌드**, `TrimMode=full`, 디버그 키 서명)
+
+`dotnet publish ... -c Release -p:ReleaseRid=android-x64`로 만든 APK를 별도 패키지 ID(`com.mdeskcal.mobilecal.uitest`)로 새로 설치. 동기화는 시험하지 않음.
+
+| 항목 | 결과 |
+|---|---|
+| PC 단위 테스트 | ✓ 36개 통과 |
+| 설치·실행, 날짜 화면, 충돌 로그 없음 | ✓ |
+| 자체 점검 (24개 항목) | ✓ 전부 일치 |
+| 설정: 미리보기, 테마(다크 → 라이트)·글꼴(더 크게) 변경 후 설정 화면으로 복귀 | ✓ |
+| 홈 위젯 두 개의 테마·글꼴·투명도 | 디버그 빌드에서만 확인 |
+
 ### 2026-12-03 · Android 에뮬레이터(API 36, x86_64) · 앱 0.1.0 (**릴리스 빌드**, `TrimMode=full`, 디버그 키 서명)
 
 `dotnet publish ... -c Release -p:ReleaseRid=android-x64`로 만든 APK를 기존 설치 위에 `adb install -r`.
