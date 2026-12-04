@@ -60,7 +60,7 @@ public sealed class AndroidReminderNotifier(Context context) : IReminderNotifier
             string when = (m.StartTime is { } t ? Texts.DateWithWeekday(m.Occurrence) + " " + Texts.Time(t) : Texts.DateWithWeekday(m.Occurrence) + " 종일")
                           + (m.Late ? " · 놓친 알림" : "");
             var n = new Notification.Builder(context, Channel)
-                .SetSmallIcon(Resource.Mipmap.appicon)
+                .SetSmallIcon(Resource.Drawable.ic_stat_calendar)
                 .SetContentTitle((m.Late ? "(놓친 알림) " : "") + m.Title)
                 .SetContentText(when)
                 .SetWhen(new DateTimeOffset(m.Trigger).ToUnixTimeMilliseconds())
