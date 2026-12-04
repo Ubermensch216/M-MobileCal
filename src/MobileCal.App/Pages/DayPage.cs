@@ -66,8 +66,10 @@ public sealed class DayPage : ContentPage
             if (rule.IsRepeating) when += " · ↻ " + Texts.Repeat(rule);
             var reminders = app.Reminders.GetByOwner(ReminderOwner.Event, e.Id);
             if (reminders.Count > 0) when += " · 🔔";
+            var topics = cell.TopicsOf(e);
+            if (topics.Count > 0) when += " · " + string.Join(" ", topics.Select(t => "#" + t.Name));
             _list.Add(Ui.Row(e.Title, when, () => Navigation.PushAsync(new EventEditorPage(e.Id, occ.Date)),
-                Ui.ParseColor(e.Color) ?? Ui.Accent, strike: e.Done));
+                Ui.ParseColor(cell.ColorOf(e)) ?? Ui.Accent, strike: e.Done));
             _list.Add(Ui.Separator());
         }
 

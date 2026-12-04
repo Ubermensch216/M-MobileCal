@@ -181,6 +181,9 @@ public sealed class MonthWidget : AppWidgetProvider
                 : dim ? Resource.Color.widget_text_dim : Resource.Color.widget_text);
         }
 
+        if (ParseColor(cell.Background) is { } background)
+            v.SetInt(Resource.Id.cell_root, "setBackgroundColor", WithAlpha(background, dim ? 0x20 : 0x59));
+
         var info = cell.Info;
         if ((cell.Annotation ?? cell.LunarText) is { } note)
         {

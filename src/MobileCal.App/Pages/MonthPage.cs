@@ -13,13 +13,14 @@ public sealed class MonthPage : ContentPage
     private readonly Grid _weekdays = new() { ColumnSpacing = 0, Padding = new Thickness(0, 4) };
     private readonly Label _syncLine = new() { FontSize = 11, Opacity = 0.6, HorizontalOptions = LayoutOptions.Center, Margin = new Thickness(0, 6) };
     private readonly RefreshView _refresh;
+    private readonly Button _today = new() { Text = "오늘", FontSize = 13, Padding = new Thickness(12, 0), HeightRequest = 34, CornerRadius = 17, BackgroundColor = Ui.Accent, TextColor = Colors.White };
     private int _year, _month;
     private bool _manualSyncing;
     private bool _suppressRefreshEvent;
 
     public MonthPage()
     {
-        Title = "달력";
+        Title = "M-Cal";
         var today = AppHost.App.Today;
         (_year, _month) = (today.Year, today.Month);
 
@@ -37,10 +38,9 @@ public sealed class MonthPage : ContentPage
 
         var prev = NavButton("‹", () => Move(-1));
         var next = NavButton("›", () => Move(1));
-        var todayBtn = new Button { Text = "오늘", FontSize = 13, Padding = new Thickness(12, 0), HeightRequest = 34, CornerRadius = 17, BackgroundColor = Ui.Accent, TextColor = Colors.White };
-        todayBtn.Clicked += (_, _) => { var t = AppHost.App.Today; (_year, _month) = (t.Year, t.Month); Render(); };
+        _today.Clicked += (_, _) => { var t = AppHost.App.Today; (_year, _month) = (t.Year, t.Month); Render(); };
         var header = new Grid { ColumnDefinitions = [new(GridLength.Auto), new(GridLength.Star), new(GridLength.Auto), new(GridLength.Auto)], Padding = new Thickness(12, 8), ColumnSpacing = 4 };
-        header.Add(prev, 0); header.Add(_title, 1); header.Add(todayBtn, 2); header.Add(next, 3);
+        header.Add(prev, 0); header.Add(_title, 1); header.Add(_today, 2); header.Add(next, 3);
         _title.HorizontalOptions = LayoutOptions.Center;
 
         _refresh = new RefreshView
@@ -130,6 +130,9 @@ public sealed class MonthPage : ContentPage
         var first = Prefs.FirstDay;
         var month = CalendarMonth.Build(app, _year, _month, first);
         _title.Text = $"{_year}년 {_month}월";
+        // as on the desktop: "오늘" is off (and faded) while today's month is already shown
+        _today.IsEnabled = (app.Today.Year, app.Today.Month) != (_year, _month);
+        _today.Opacity = _today.IsEnabled ? 1 : 0.35;
         _drawable.Month = month;
         _drawable.Dark = Application.Current?.RequestedTheme == AppTheme.Dark;
         double height = Height > 0 ? Height : 700;

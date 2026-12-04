@@ -43,6 +43,13 @@ public static class Texts
         (RepeatKind.Ebbinghaus, "에빙하우스 복습"),
     ];
 
+    /// <summary>The D-day kinds, named as in the desktop's event editor.</summary>
+    public static readonly (CountdownType Type, string Name)[] CountdownTypes =
+    [
+        (CountdownType.Custom, "일반"), (CountdownType.Exam, "시험"), (CountdownType.Birthday, "생일"),
+        (CountdownType.Festival, "기념일"), (CountdownType.Memorial, "시작일"),
+    ];
+
     public static string Repeat(RecurrenceRule rule)
     {
         string name = RepeatKinds.FirstOrDefault(k => k.Kind == rule.Kind).Name ?? rule.Kind.ToString();

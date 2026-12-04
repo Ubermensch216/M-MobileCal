@@ -69,7 +69,7 @@ public static class MonthWidgetLayout
         {
             if (!slots.TryGetValue(s, out var x)) { lines.Add(new WidgetLine(WidgetLineKind.Blank, "", null, false)); continue; }
             var e = x.Occ.Event;
-            lines.Add(new WidgetLine(x.Titled ? WidgetLineKind.Event : WidgetLineKind.EventContinued, x.Titled ? OneLine(e.Title) : "", e.Color, e.Done));
+            lines.Add(new WidgetLine(x.Titled ? WidgetLineKind.Event : WidgetLineKind.EventContinued, x.Titled ? OneLine(e.Title) : "", cell.ColorOf(e), e.Done));
         }
         foreach (var it in cell.Items.Where(i => !i.IsJournal))
             lines.Add(new WidgetLine(WidgetLineKind.Todo, OneLine(it.Content), it.TextColor, it.Done));

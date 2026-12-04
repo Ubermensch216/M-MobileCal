@@ -13,6 +13,98 @@ internal static class Ui
         ("기본", null), ("빨강", "#E5484D"), ("주황", "#F59E0B"), ("초록", "#2E9E5B"), ("파랑", "#3B82F6"), ("보라", "#8B5CF6"), ("회색", "#6B7280"),
     ];
 
+    /// <summary>The colours the desktop's event editor offers (null = default), for events and day cells.</summary>
+    public static readonly string?[] EventPalette =
+    [
+        null, "#FF9AA2", "#FFB86B", "#FFE08A", "#B9F0A2", "#A6D1FF", "#D3B8FF", "#E6C9A8",
+        "#212121", "#E53935", "#FB8C00", "#F9C400", "#0B8A00", "#2F54EB", "#6A1B9A", "#26C6A6",
+        "#4CAF50", "#8E8E93", "#FFC4D6", "#FFDCC2", "#C8F2EC", "#D6E4FF", "#DCD3F7",
+    ];
+
+    /// <summary>Black or white, whichever reads on the colour.</summary>
+    public static Color TextOn(Color c) => 0.299f * c.Red + 0.587f * c.Green + 0.114f * c.Blue > 0.65f ? Colors.Black : Colors.White;
+
+    /// <summary>A row of chips or swatches that wraps.</summary>
+    public static FlexLayout Wrap() => new()
+    {
+        Wrap = Microsoft.Maui.Layouts.FlexWrap.Wrap, AlignItems = Microsoft.Maui.Layouts.FlexAlignItems.Start,
+        AlignContent = Microsoft.Maui.Layouts.FlexAlignContent.Start,
+    };
+
+    /// <summary>Lays colour choices out in rows of eight. (A FlexLayout leaves empty rows of space under such a grid.)</summary>
+    public static void FillSwatches(Grid grid, IReadOnlyList<View> swatches)
+    {
+        const int columns = 8;
+        grid.Children.Clear();
+        grid.RowDefinitions.Clear();
+        grid.ColumnDefinitions.Clear();
+        grid.RowSpacing = 8;
+        grid.ColumnSpacing = 0;
+        for (int i = 0; i < columns; i++) grid.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Star));
+        for (int i = 0; i < swatches.Count; i++)
+        {
+            if (i % columns == 0) grid.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
+            grid.Add(swatches[i], i % columns, i / columns);
+        }
+    }
+
+    /// <summary>A tappable pill, filled with its colour when selected.</summary>
+    public static View Chip(string text, bool selected, Action onTap, Color? color = null)
+    {
+        var c = color ?? Accent;
+        var chip = new Border
+        {
+            Padding = new Thickness(12, 7), Margin = new Thickness(0, 0, 6, 6), StrokeShape = new RoundRectangle { CornerRadius = 16 },
+            Stroke = selected || color is not null ? c : Colors.Gray.WithAlpha(0.5f), StrokeThickness = 1,
+            BackgroundColor = selected ? c : Colors.Transparent,
+            Content = new Label { Text = text, FontSize = 13, TextColor = selected ? TextOn(c) : null },
+        };
+        SemanticProperties.SetDescription(chip, selected ? text + " 선택됨" : text);
+        Tappable(chip, onTap);
+        return chip;
+    }
+
+    /// <summary>A round colour choice; null is the default colour.</summary>
+    public static View Swatch(string? hex, bool selected, Action onTap)
+    {
+        var fill = ParseColor(hex);
+        var swatch = new Border
+        {
+            WidthRequest = 36, HeightRequest = 36, StrokeShape = new RoundRectangle { CornerRadius = 18 },
+            Stroke = selected ? Accent : Colors.Gray.WithAlpha(0.4f), StrokeThickness = selected ? 3 : 1,
+            BackgroundColor = fill ?? Colors.Transparent,
+            Content = new Label
+            {
+                Text = selected ? "✓" : fill is null ? "기본" : "", FontSize = selected ? 15 : 10, FontAttributes = FontAttributes.Bold,
+                TextColor = fill is null ? null : TextOn(fill), HorizontalTextAlignment = TextAlignment.Center, VerticalTextAlignment = TextAlignment.Center,
+            },
+        };
+        SemanticProperties.SetDescription(swatch, (hex ?? "기본 색") + (selected ? " 선택됨" : ""));
+        Tappable(swatch, onTap);
+        return swatch;
+    }
+
+    /// <summary>The last cell of a colour grid: type a colour of one's own.</summary>
+    public static View CustomSwatch(Action onTap)
+    {
+        var swatch = new Border
+        {
+            WidthRequest = 36, HeightRequest = 36, StrokeShape = new RoundRectangle { CornerRadius = 18 },
+            Stroke = Colors.Gray.WithAlpha(0.4f), StrokeThickness = 1, BackgroundColor = Colors.Transparent,
+            Content = new Label { Text = "＋", FontSize = 17, HorizontalTextAlignment = TextAlignment.Center, VerticalTextAlignment = TextAlignment.Center },
+        };
+        SemanticProperties.SetDescription(swatch, "색 직접 입력");
+        Tappable(swatch, onTap);
+        return swatch;
+    }
+
+    private static void Tappable(View view, Action onTap)
+    {
+        var tap = new TapGestureRecognizer();
+        tap.Tapped += async (_, _) => await Guard(() => { onTap(); return Task.CompletedTask; });
+        view.GestureRecognizers.Add(tap);
+    }
+
     public static Label Header(string text) => new()
     {
         Text = text, FontSize = 13, FontAttributes = FontAttributes.Bold, TextColor = Accent, Margin = new Thickness(16, 18, 16, 6),

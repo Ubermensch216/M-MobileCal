@@ -63,8 +63,7 @@ public sealed class CountdownsPage : ListPage
 
 public sealed class CountdownEditorPage : ContentPage
 {
-    private static readonly (CountdownType Type, string Name)[] Types =
-        [(CountdownType.Custom, "일반"), (CountdownType.Exam, "시험"), (CountdownType.Birthday, "생일"), (CountdownType.Memorial, "기념일"), (CountdownType.Festival, "명절")];
+    private static readonly (CountdownType Type, string Name)[] Types = Texts.CountdownTypes;
 
     public CountdownEditorPage(Countdown? existing)
     {

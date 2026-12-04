@@ -51,6 +51,11 @@ public sealed class MonthDrawable : IDrawable
     private void DrawCell(ICanvas c, RectF r, DayCell cell)
     {
         float alpha = cell.InMonth ? 1f : 0.35f;
+        if (Ui.ParseColor(cell.Background) is { } background)
+        {
+            c.FillColor = background.WithAlpha(0.35f * alpha);      // light enough for the text in both themes
+            c.FillRectangle(r);
+        }
         if (Selected == cell.Date)
         {
             c.FillColor = Accent.WithAlpha(0.12f);
@@ -92,7 +97,7 @@ public sealed class MonthDrawable : IDrawable
         // events as coloured bars, then open/done to-dos; "+n" when they do not fit
         var lines = new List<(string Text, Color? Bar, bool Done, Color? TextColor)>();
         foreach (var e in cell.Events)
-            lines.Add(((e.StartTime is { } t && e.Date == cell.Date ? Texts.Time(t) + " " : "") + e.Event.Title, Ui.ParseColor(e.Event.Color) ?? Accent, e.Event.Done, null));
+            lines.Add(((e.StartTime is { } t && e.Date == cell.Date ? Texts.Time(t) + " " : "") + e.Event.Title, Ui.ParseColor(cell.ColorOf(e.Event)) ?? Accent, e.Event.Done, null));
         foreach (var it in cell.Items.Where(i => !i.IsJournal))
             lines.Add((it.Content.Split('\n')[0], null, it.Done, Ui.ParseColor(it.TextColor)));
 

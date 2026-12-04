@@ -6,8 +6,15 @@ namespace MobileCal.Services;
 /// <summary>Everything one day cell of the month screen shows.</summary>
 public sealed record DayCell(
     DateOnly Date, bool InMonth, bool IsToday, DayInfo Info,
-    IReadOnlyList<EventOccurrence> Events, IReadOnlyList<Item> Items)
+    IReadOnlyList<EventOccurrence> Events, IReadOnlyList<Item> Items,
+    IReadOnlyDictionary<string, List<Tag>>? EventTags = null, string? Background = null)
 {
+    /// <summary>The topics of an event, primary first.</summary>
+    public IReadOnlyList<Tag> TopicsOf(EventEntry e) => EventTags?.GetValueOrDefault(e.Id) ?? (IReadOnlyList<Tag>)[];
+
+    /// <summary>As on the desktop: the event's own colour, else its primary topic's.</summary>
+    public string? ColorOf(EventEntry e) => e.Color ?? TopicsOf(e).FirstOrDefault()?.Color;
+
     /// <summary>Sunday or a public holiday (drawn red). Saturday is drawn blue separately.</summary>
     public bool IsRedDay => Date.DayOfWeek == DayOfWeek.Sunday || Info.IsDayOff;
 
@@ -45,6 +52,8 @@ public sealed record CalendarMonth(int Year, int Month, DayOfWeek FirstDay, IRea
             .GroupBy(i => i.Day)
             .ToDictionary(g => g.Key, g => (IReadOnlyList<Item>)g.OrderBy(i => i.Sort).ToList());
         var occurrences = EventOccurrences.Expand(app.Events.GetAllActive(), app.Events.GetExceptions(), from, to, app.IsDayOff);
+        var tags = app.Tags.GetAllEntityTags(EntityNames.Event);
+        var backgrounds = CellBackgrounds.All(app);
 
         var cells = new List<DayCell>(to.DayNumber - from.DayNumber + 1);
         for (var d = from; d <= to; d = d.AddDays(1))
@@ -52,7 +61,8 @@ public sealed record CalendarMonth(int Year, int Month, DayOfWeek FirstDay, IRea
             var date = d;
             cells.Add(new DayCell(date, inMonth?.Invoke(date) ?? true, date == today, app.Days.Get(date),
                 occurrences.Where(o => o.CoversDay(date)).ToList(),
-                items.TryGetValue(Day(date), out var list) ? list : []));
+                items.TryGetValue(Day(date), out var list) ? list : [],
+                tags, backgrounds.GetValueOrDefault(Day(date))));
         }
         return cells;
     }
