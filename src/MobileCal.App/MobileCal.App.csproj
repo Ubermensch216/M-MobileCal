@@ -45,6 +45,8 @@
     <MauiSplashScreen Include="Resources\Splash\splash.svg" Color="#2F6FDE" BaseSize="128,128" />
     <!-- Only the bold digits of the month grid use a bundled font; everything else is the system font (Korean glyphs). -->
     <MauiFont Include="Resources\Fonts\OpenSans-Semibold.ttf" />
+    <!-- toolbar icons (white, 24dp) -->
+    <MauiImage Include="Resources\Images\*.svg" BaseSize="24,24" />
   </ItemGroup>
 
   <!-- M-DeskCal's golden sync-format files, for the self-check screen (read → write must give the same bytes on the phone). -->
