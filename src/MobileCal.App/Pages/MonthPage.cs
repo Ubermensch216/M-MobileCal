@@ -4,7 +4,7 @@ using MobileCal.Services.Sync;
 
 namespace MobileCal.App.Pages;
 
-/// <summary>The month: swipe or ‹ › to change month, tap a day for its detail, pull down to sync, + for quick input.</summary>
+/// <summary>The month: swipe or ‹ › to change month, tap a day for its detail, pull down to sync.</summary>
 public sealed class MonthPage : ContentPage
 {
     private readonly MonthDrawable _drawable = new();
@@ -53,18 +53,14 @@ public sealed class MonthPage : ContentPage
             await Ui.Guard(() => RunManualSyncAsync(fromRefreshView: true));
         };
 
-        var add = new Button { Text = "+", FontSize = 28, WidthRequest = 58, HeightRequest = 58, CornerRadius = 29, BackgroundColor = Ui.Accent, TextColor = Colors.White, Padding = 0 };
-        add.Clicked += async (_, _) => await Navigation.PushAsync(new QuickInputPage(_drawable.Selected ?? AppHost.App.Today));
-        add.HorizontalOptions = LayoutOptions.End; add.VerticalOptions = LayoutOptions.End; add.Margin = new Thickness(0, 0, 20, 20);
-
         var root = new Grid { RowDefinitions = [new(GridLength.Auto), new(GridLength.Star)] };
         root.Add(header, 0, 0);
         root.Add(_refresh, 0, 1);
-        root.Add(add, 0, 1);
         Content = root;
 
-        ToolbarItems.Add(new ToolbarItem("검색", null, async () => await Navigation.PushAsync(new SearchPage())));
-        ToolbarItems.Add(new ToolbarItem("동기화", null, async () => await Ui.Guard(() => RunManualSyncAsync(fromRefreshView: false))));
+        // icons (Resources/Images); the text stays as the accessibility label
+        ToolbarItems.Add(new ToolbarItem("검색", "ic_search.png", async () => await Navigation.PushAsync(new SearchPage())));
+        ToolbarItems.Add(new ToolbarItem("동기화", "ic_sync.png", async () => await Ui.Guard(() => RunManualSyncAsync(fromRefreshView: false))));
     }
 
     protected override void OnAppearing()

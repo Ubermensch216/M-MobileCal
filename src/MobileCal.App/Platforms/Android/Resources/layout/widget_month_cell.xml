@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- One day of the month widget: divider, date (+ holiday/lunar note), then up to ten lines shown from code. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/cell_root"
+    android:layout_width="0dp"
+    android:layout_height="match_parent"
+    android:layout_weight="1"
+    android:orientation="vertical">
+
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="1px"
+        android:background="@color/widget_grid" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="18dp"
+        android:layout_marginTop="1dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="1dp"
+        android:paddingEnd="2dp">
+        <TextView
+            android:id="@+id/cell_date"
+            android:layout_width="18dp"
+            android:layout_height="18dp"
+            android:gravity="center"
+            android:includeFontPadding="false"
+            android:textColor="@color/widget_text"
+            android:textSize="11sp"
+            android:textStyle="bold" />
+        <TextView
+            android:id="@+id/cell_note"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:gravity="end"
+            android:includeFontPadding="false"
+            android:singleLine="true"
+            android:ellipsize="none"
+            android:textColor="@color/widget_muted"
+            android:textSize="8sp" />
+    </LinearLayout>
+
+    <TextView android:id="@+id/cell_line0" style="@style/MobileCalWidgetLine" />
+    <TextView android:id="@+id/cell_line1" style="@style/MobileCalWidgetLine" />
+    <TextView android:id="@+id/cell_line2" style="@style/MobileCalWidgetLine" />
+    <TextView android:id="@+id/cell_line3" style="@style/MobileCalWidgetLine" />
+    <TextView android:id="@+id/cell_line4" style="@style/MobileCalWidgetLine" />
+    <TextView android:id="@+id/cell_line5" style="@style/MobileCalWidgetLine" />
+    <TextView android:id="@+id/cell_line6" style="@style/MobileCalWidgetLine" />
+    <TextView android:id="@+id/cell_line7" style="@style/MobileCalWidgetLine" />
+    <TextView android:id="@+id/cell_line8" style="@style/MobileCalWidgetLine" />
+    <TextView android:id="@+id/cell_line9" style="@style/MobileCalWidgetLine" />
+</LinearLayout>

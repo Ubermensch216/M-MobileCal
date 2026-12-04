@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="widget_bg">#1F2937</color>
+    <color name="widget_text">#E5E7EB</color>
+    <color name="widget_text_dim">#59606B</color>
+    <color name="widget_muted">#8B93A1</color>
+    <color name="widget_red">#F2777B</color>
+    <color name="widget_red_dim">#7A4446</color>
+    <color name="widget_blue">#6EA4F7</color>
+    <color name="widget_blue_dim">#3A4F70</color>
+    <color name="widget_green">#4CC07D</color>
+    <color name="widget_orange">#F7B23B</color>
+    <color name="widget_grid">#374151</color>
+    <color name="widget_accent">#6E9BEE</color>
+</resources>

@@ -105,7 +105,7 @@ public sealed class RescheduleReceiver : BroadcastReceiver
             try
             {
                 AppHost.Reminders.OnAlarm();          // shows what came due while off (within 24 h), then sets the next alarm
-                TodayWidget.UpdateAll(AppHost.Context);
+                Widgets.UpdateAll(AppHost.Context);
                 SyncWorker.EnsureScheduled(AppHost.Context);
             }
             catch (Exception ex) { AppHost.Log("reschedule", ex); }

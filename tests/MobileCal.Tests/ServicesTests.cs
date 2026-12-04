@@ -42,6 +42,63 @@ public sealed class CalendarMonthTests : IDisposable
     }
 }
 
+public sealed class MonthWidgetLayoutTests : IDisposable
+{
+    private readonly AppFixture _f = new();
+    public void Dispose() => _f.Dispose();
+
+    private void Event(string title, DateOnly start, DateOnly? end = null, TimeOnly? time = null, string? color = null) =>
+        _f.App.EventSeries.Create(new EventDraft(title, "", start, time, end, null, new RecurrenceRule(), color, []));
+
+    private static IReadOnlyList<WidgetLine> At(CalendarMonth m, IReadOnlyList<IReadOnlyList<WidgetLine>> lines, int day) =>
+        lines[m.Cells.ToList().FindIndex(c => c.Date == new DateOnly(2026, 12, day) && c.InMonth)];
+
+    [Fact]
+    public void Multi_day_event_keeps_one_line_across_its_days_and_shows_its_title_once_per_week()
+    {
+        // December 2026: Sunday 6 .. Saturday 12 is one week row; 8 .. 15 crosses into the next one
+        Event("학회", new DateOnly(2026, 12, 7), new DateOnly(2026, 12, 8));
+        Event("출장", new DateOnly(2026, 12, 8), new DateOnly(2026, 12, 15), color: "#E64980");
+        Event("점심", new DateOnly(2026, 12, 10), time: new TimeOnly(12, 0));
+        _f.App.Items.Add("2026-12-09", "장보기\n우유");
+
+        var m = CalendarMonth.Build(_f.App, 2026, 12);
+        var lines = MonthWidgetLayout.Build(m, 5);
+        Assert.Equal(m.Cells.Count, lines.Count);
+
+        // 학회 holds line 0 on the 7th and 8th, so 출장 starts on line 1 and stays there for the rest of the week
+        Assert.Equal(["학회"], At(m, lines, 7).Select(l => l.Text));
+        Assert.Equal([WidgetLineKind.EventContinued, WidgetLineKind.Event], At(m, lines, 8).Select(l => l.Kind));
+        Assert.Equal("출장", At(m, lines, 8)[1].Text);
+        Assert.Equal("#E64980", At(m, lines, 8)[1].Color);
+        var ninth = At(m, lines, 9);
+        Assert.Equal([WidgetLineKind.Blank, WidgetLineKind.EventContinued, WidgetLineKind.Todo], ninth.Select(l => l.Kind));
+        Assert.Equal("장보기", ninth[2].Text);                         // first line of the to-do
+        // a later one-day event fills the free line 0 instead of going under the bar
+        Assert.Equal([WidgetLineKind.Event, WidgetLineKind.EventContinued], At(m, lines, 10).Select(l => l.Kind));
+        Assert.Equal("점심", At(m, lines, 10)[0].Text);
+        Assert.Equal([WidgetLineKind.Blank, WidgetLineKind.EventContinued], At(m, lines, 12).Select(l => l.Kind));
+
+        // next week: the title again on its first day there, then a plain bar
+        Assert.Equal(WidgetLineKind.Event, At(m, lines, 13)[0].Kind);
+        Assert.Equal("출장", At(m, lines, 13)[0].Text);
+        Assert.Equal(WidgetLineKind.EventContinued, At(m, lines, 15)[0].Kind);
+        Assert.Empty(At(m, lines, 16));
+    }
+
+    [Fact]
+    public void Entries_that_do_not_fit_become_a_count()
+    {
+        for (int i = 0; i < 5; i++) _f.App.Items.Add("2026-12-10", "할 일 " + i);
+
+        var m = CalendarMonth.Build(_f.App, 2026, 12);
+        var tenth = At(m, MonthWidgetLayout.Build(m, 3), 10);
+        Assert.Equal(["할 일 0", "할 일 1", "+3"], tenth.Select(l => l.Text));
+        Assert.Equal(WidgetLineKind.More, tenth[^1].Kind);
+        Assert.Equal(["할 일 0", "할 일 1", "할 일 2", "할 일 3", "할 일 4"], At(m, MonthWidgetLayout.Build(m, 5), 10).Select(l => l.Text));
+    }
+}
+
 public sealed class SyncCoordinatorTests : IDisposable
 {
     private readonly AppFixture _phone = new();

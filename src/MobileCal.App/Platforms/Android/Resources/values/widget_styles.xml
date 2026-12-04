@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- One line of a month widget cell: an event bar (background set in code) or a to-do. Clipped, not ellipsized, to keep every character that fits. -->
+    <style name="MobileCalWidgetLine">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginTop">1dp</item>
+        <!-- a hairline between neighbouring days, so two bars of the same colour read as two events -->
+        <item name="android:layout_marginEnd">1dp</item>
+        <item name="android:paddingStart">2dp</item>
+        <item name="android:paddingEnd">1dp</item>
+        <item name="android:textSize">9sp</item>
+        <item name="android:textColor">#FFFFFF</item>
+        <item name="android:includeFontPadding">false</item>
+        <item name="android:singleLine">true</item>
+        <item name="android:ellipsize">none</item>
+        <item name="android:visibility">gone</item>
+    </style>
+    <style name="MobileCalWidgetWeekday">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">match_parent</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:gravity">center</item>
+        <item name="android:textSize">10sp</item>
+        <item name="android:textColor">@color/widget_muted</item>
+    </style>
+    <style name="MobileCalWidgetButton">
+        <item name="android:layout_width">36dp</item>
+        <item name="android:layout_height">match_parent</item>
+        <item name="android:gravity">center</item>
+        <item name="android:textSize">22sp</item>
+        <item name="android:textColor">@color/widget_text</item>
+        <item name="android:includeFontPadding">false</item>
+    </style>
+    <style name="MobileCalWidgetWeek">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">0dp</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:orientation">horizontal</item>
+    </style>
+</resources>

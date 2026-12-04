@@ -68,7 +68,7 @@ public static class AppHost
     private static void OnCalendarChanged()
     {
         try { Reminders.Reschedule(); } catch (Exception ex) { Log("reminders", ex); }
-        try { TodayWidget.UpdateAll(Context); } catch (Exception ex) { Log("widget", ex); }
+        Widgets.UpdateAll(Context);
     }
 
     /// <summary>Call after an edit made on this phone.</summary>

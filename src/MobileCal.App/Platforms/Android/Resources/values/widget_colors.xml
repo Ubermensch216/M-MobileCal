@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Month widget colours; values-night holds the dark-mode pair. On Android 12+ the launcher picks them when it applies the widget. -->
+<resources>
+    <color name="widget_bg">#FFFFFF</color>
+    <color name="widget_text">#111827</color>
+    <color name="widget_text_dim">#C3C7CE</color>
+    <color name="widget_muted">#9CA3AF</color>
+    <color name="widget_red">#E5484D</color>
+    <color name="widget_red_dim">#F3B0B2</color>
+    <color name="widget_blue">#3B82F6</color>
+    <color name="widget_blue_dim">#A9C7FA</color>
+    <color name="widget_green">#2E9E5B</color>
+    <color name="widget_orange">#E08A00</color>
+    <color name="widget_grid">#E5E7EB</color>
+    <color name="widget_accent">#2F6FDE</color>
+</resources>

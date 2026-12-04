@@ -11,6 +11,7 @@ namespace MobileCal.App;
 public class MainActivity : MauiAppCompatActivity
 {
     public const string OpenDayAction = "com.mdeskcal.mobilecal.OPEN_DAY";
+    public const string NewEventAction = "com.mdeskcal.mobilecal.NEW_EVENT";
     public const string DayExtra = "day";
 
     public static MainActivity? Current { get; private set; }
@@ -38,8 +39,10 @@ public class MainActivity : MauiAppCompatActivity
 
     private void HandleIntent(Intent? intent)
     {
-        if (intent?.Action == OpenDayAction && DateOnly.TryParse(intent.GetStringExtra(DayExtra), System.Globalization.CultureInfo.InvariantCulture, out var day))
-            App.OpenDay(day);
+        if (intent?.Action is not (OpenDayAction or NewEventAction)
+            || !DateOnly.TryParse(intent.GetStringExtra(DayExtra), System.Globalization.CultureInfo.InvariantCulture, out var day)) return;
+        if (intent.Action == NewEventAction) App.NewEvent(day);
+        else App.OpenDay(day);
     }
 
     private void RequestNotificationPermission()

@@ -72,8 +72,25 @@ public sealed class SettingsPage : ContentPage
         theme.SelectedIndexChanged += (_, _) => App.SetTheme(theme.SelectedIndex switch { 1 => AppTheme.Light, 2 => AppTheme.Dark, _ => AppTheme.Unspecified });
         page.Add(Ui.Labeled("테마", theme));
         var firstDay = new Picker { ItemsSource = new[] { "일요일", "월요일" }, SelectedIndex = Prefs.FirstDay == DayOfWeek.Monday ? 1 : 0 };
-        firstDay.SelectedIndexChanged += (_, _) => Prefs.FirstDay = firstDay.SelectedIndex == 1 ? DayOfWeek.Monday : DayOfWeek.Sunday;
+        firstDay.SelectedIndexChanged += (_, _) =>
+        {
+            Prefs.FirstDay = firstDay.SelectedIndex == 1 ? DayOfWeek.Monday : DayOfWeek.Sunday;
+            Widgets.UpdateAll(AppHost.Context);
+        };
         page.Add(Ui.Labeled("한 주의 시작", firstDay));
+        int[] opacities = [100, 85, 60, 30, 0];
+        var widgetBg = new Picker
+        {
+            ItemsSource = new[] { "불투명", "조금 투명", "반투명", "많이 투명", "투명" },
+            SelectedIndex = Math.Max(0, Array.IndexOf(opacities, Prefs.WidgetOpacity)),
+        };
+        widgetBg.SelectedIndexChanged += (_, _) =>
+        {
+            if (widgetBg.SelectedIndex < 0) return;
+            Prefs.WidgetOpacity = opacities[widgetBg.SelectedIndex];
+            Widgets.UpdateAll(AppHost.Context);
+        };
+        page.Add(Ui.Labeled("월간 위젯 배경", widgetBg));
 
         page.Add(Ui.Header("앱 업데이트 (GitHub Releases)"));
         var updateRepo = new Entry { Text = Prefs.UpdateRepo, Placeholder = "https://github.com/아이디/M-MobileCal", Keyboard = Keyboard.Url };

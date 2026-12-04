@@ -31,7 +31,7 @@ public sealed class App : Application
             try
             {
                 AppHost.Reminders.OnAlarm();        // anything due while the app was closed, then the next alarm
-                TodayWidget.UpdateAll(AppHost.Context);
+                Widgets.UpdateAll(AppHost.Context);
             }
             catch (Exception ex) { AppHost.Log("start", ex); }
             return AppHost.Sync.RunAsync(SyncTrigger.AppStart);
@@ -52,7 +52,16 @@ public sealed class App : Application
         await shell.Navigation.PopModalAsync(false);
     }
 
-    /// <summary>Open a day (from a reminder notification).</summary>
+    /// <summary>A new event on a day (the month widget's +).</summary>
+    public static void NewEvent(DateOnly day) =>
+        MainThread.BeginInvokeOnMainThread(async () =>
+        {
+            if (Shell.Current is null) return;
+            await Shell.Current.GoToAsync("//month");
+            await Shell.Current.Navigation.PushAsync(new EventEditorPage(null, day));
+        });
+
+    /// <summary>Open a day (from a reminder notification or a widget).</summary>
     public static void OpenDay(DateOnly day) =>
         MainThread.BeginInvokeOnMainThread(async () =>
         {
@@ -117,5 +126,12 @@ public static class Prefs
     {
         get => (DayOfWeek)Preferences.Default.Get("first_day", (int)DayOfWeek.Sunday);
         set => Preferences.Default.Set("first_day", (int)value);
+    }
+
+    /// <summary>Opacity of the month widget's background, in percent.</summary>
+    public static int WidgetOpacity
+    {
+        get => Math.Clamp(Preferences.Default.Get("widget_opacity", 100), 0, 100);
+        set => Preferences.Default.Set("widget_opacity", Math.Clamp(value, 0, 100));
     }
 }
