@@ -4,7 +4,7 @@ M-MobileCal은 Play 스토어를 거치지 않고 **APK 파일로 직접 설치*
 
 ## 1. 설치
 
-1. `M-MobileCal-<버전>.apk` 파일을 폰으로 옮깁니다(구글 드라이브, USB, 메신저 등).
+1. 폰 브라우저로 [릴리스 페이지](https://github.com/Ubermensch216/M-MobileCal/releases/latest)에서 `M-MobileCal-<버전>.apk`를 내려받습니다(저장소가 공개라 로그인하지 않아도 됩니다). PC에 있는 APK를 구글 드라이브, USB, 메신저 등으로 옮겨도 됩니다.
 2. 폰에서 파일을 엽니다. "이 출처의 앱 설치 허용" 안내가 나오면 허용합니다(파일을 연 앱에 한 번만 묻습니다).
 3. 설치를 누릅니다.
 
@@ -22,7 +22,7 @@ adb install -r M-MobileCal-0.1.0.apk
 
 1. GitHub → Settings → Developer settings → **Fine-grained tokens** → Generate new token
 2. **Repository access**: *Only select repositories* → PC가 쓰는 **동기화 저장소 1개만** 고릅니다.
-   - 앱 안에서 업데이트를 받으려면 **M-MobileCal 저장소도 추가**합니다(읽기만 필요).
+   - M-MobileCal 저장소는 **공개**라서 앱 안 업데이트를 위해 추가할 필요가 없습니다(fine-grained 토큰은 모든 공개 저장소를 읽을 수 있습니다). 추가하면 아래의 쓰기 권한까지 그 저장소에 적용됩니다.
 3. **Permissions → Repository permissions → Contents: Read and write** (Metadata: Read는 자동)
 4. 만료일을 정합니다(예: 90일). 만료되면 앱이 동기화를 멈추고 토큰을 다시 입력하라고 안내합니다.
 
@@ -51,7 +51,7 @@ adb install -r M-MobileCal-0.1.0.apk
 
 ## 5. 앱 업데이트
 
-**설정 → 앱 업데이트**에 M-MobileCal 저장소 주소를 넣고 **업데이트 확인**을 누릅니다. 새 버전이 있으면 내려받아 **SHA-256을 확인한 뒤에만** 설치 화면을 엽니다. 처음 한 번은 "M-MobileCal에서 앱 설치 허용"을 켜야 합니다. 저장소가 비공개이므로 토큰에 M-MobileCal 저장소도 넣어야 릴리스가 보입니다(2번). 릴리스를 만드는 방법: [RELEASE.md](RELEASE.md)
+**설정 → 앱 업데이트**에 M-MobileCal 저장소 주소를 넣고 **업데이트 확인**을 누릅니다. 새 버전이 있으면 내려받아 **SHA-256을 확인한 뒤에만** 설치 화면을 엽니다. 처음 한 번은 "M-MobileCal에서 앱 설치 허용"을 켜야 합니다. M-MobileCal 저장소는 공개라서 업데이트를 위한 토큰 설정은 따로 없습니다. 릴리스를 만드는 방법: [RELEASE.md](RELEASE.md)
 
 ## 6. 휴대폰을 잃어버렸을 때
 
