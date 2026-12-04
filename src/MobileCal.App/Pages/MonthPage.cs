@@ -15,6 +15,9 @@ public sealed class MonthPage : ContentPage
 {
     private static readonly int[] ItemReminderPresets = [0, 1440, 2880, 4320, 10080];
     private const double DrawerWidth = 300;
+    private const int MinPickerYear = 1950;
+    private const int MaxPickerYear = 2100;
+    private const double SheetSlideOffset = 340;
 
     private readonly MonthDrawable _drawable = new();
     private readonly GraphicsView _grid;
@@ -48,6 +51,13 @@ public sealed class MonthPage : ContentPage
     private readonly VerticalStackLayout _drawerTopics = new() { Spacing = 2 };
     private readonly Border _showAllBtn;
     private bool _drawerOpen;
+
+    // Year/Month bottom sheet
+    private readonly BoxView _ymScrim;
+    private readonly Border _ymSheet;
+    private readonly WheelPicker _yearWheel;
+    private readonly WheelPicker _monthWheel;
+    private bool _ymOpen;
 
     // State
     private int _year, _month;
@@ -96,24 +106,29 @@ public sealed class MonthPage : ContentPage
         titleStack.Add(_title);
         titleStack.Add(_filterSubtitle);
         var titleTap = new TapGestureRecognizer();
-        titleTap.Tapped += async (_, _) => await Ui.Guard(PickMonthAsync);
+        titleTap.Tapped += async (_, _) => await Ui.Guard(() => SetYearMonthSheetOpenAsync(true));
         titleStack.GestureRecognizers.Add(titleTap);
+
+        var leftActions = new HorizontalStackLayout
+        {
+            Spacing = 2, VerticalOptions = LayoutOptions.Center, HorizontalOptions = LayoutOptions.Start,
+            Children = { menuBtn, _todayBtn },
+        };
 
         var rightActions = new HorizontalStackLayout
         {
             Spacing = 2, VerticalOptions = LayoutOptions.Center, HorizontalOptions = LayoutOptions.End,
-            Children = { _todayBtn, _collapseSplitBtn, syncBtn, searchBtn },
+            Children = { _collapseSplitBtn, syncBtn, searchBtn },
         };
 
         var topBar = new Grid
         {
-            ColumnDefinitions = [new(GridLength.Auto), new(GridLength.Star), new(GridLength.Auto)],
             Padding = new Thickness(6, 6, 6, 2),
             MinimumHeightRequest = 48,
         };
-        topBar.Add(menuBtn, 0);
-        topBar.Add(titleStack, 1);
-        topBar.Add(rightActions, 2);
+        topBar.Add(leftActions);
+        topBar.Add(titleStack);
+        topBar.Add(rightActions);
 
         // ---- Calendar grid + gestures ----
         _grid = new GraphicsView { Drawable = _drawable, HorizontalOptions = LayoutOptions.Fill, VerticalOptions = LayoutOptions.Fill };
@@ -332,10 +347,88 @@ public sealed class MonthPage : ContentPage
         _drawerPanel.Add(new ScrollView { Content = _drawerTopics, Padding = new Thickness(0, 0, 0, 12) }, 0, 1);
         _drawerPanel.Add(drawerBottom, 0, 2);
 
+        // ---- Year/Month bottom sheet ----
+        _ymScrim = new BoxView
+        {
+            Color = Colors.Black.WithAlpha(0.45f),
+            IsVisible = false,
+            Opacity = 0,
+        };
+        var ymScrimTap = new TapGestureRecognizer();
+        ymScrimTap.Tapped += (_, _) => _ = SetYearMonthSheetOpenAsync(false);
+        _ymScrim.GestureRecognizers.Add(ymScrimTap);
+
+        var years = Enumerable.Range(MinPickerYear, MaxPickerYear - MinPickerYear + 1).Select(y => y.ToString()).ToList();
+        var months = Enumerable.Range(1, 12).Select(m => $"{m}월").ToList();
+        _yearWheel = new WheelPicker(years, Math.Clamp(_year - MinPickerYear, 0, years.Count - 1), wrap: false) { Dark = dark, TextScale = Prefs.TextScale };
+        _monthWheel = new WheelPicker(months, _month - 1, wrap: true) { Dark = dark, TextScale = Prefs.TextScale };
+
+        var highlightBar = new Border
+        {
+            HeightRequest = 42,
+            StrokeThickness = 0,
+            StrokeShape = new RoundRectangle { CornerRadius = 10 },
+            BackgroundColor = dark ? Color.FromArgb("#27272A") : Color.FromArgb("#F3F4F6"),
+            VerticalOptions = LayoutOptions.Center,
+            HorizontalOptions = LayoutOptions.Fill,
+            InputTransparent = true,
+        };
+
+        var wheelsGrid = new Grid
+        {
+            ColumnDefinitions = [new(GridLength.Star), new(GridLength.Star)],
+            Margin = new Thickness(8, 12, 8, 14),
+        };
+        wheelsGrid.Add(highlightBar, 0, 0);
+        Grid.SetColumnSpan(highlightBar, 2);
+        wheelsGrid.Add(_yearWheel, 0, 0);
+        wheelsGrid.Add(_monthWheel, 1, 0);
+
+        var ymCancelBtn = new Button
+        {
+            Text = "취소", FontSize = 15, HeightRequest = 48, CornerRadius = 12,
+            BackgroundColor = dark ? Color.FromArgb("#1F2937") : Colors.White,
+            TextColor = dark ? Colors.White : Color.FromArgb("#111827"),
+            BorderColor = dividerColor, BorderWidth = 1,
+        };
+        ymCancelBtn.Clicked += (_, _) => _ = SetYearMonthSheetOpenAsync(false);
+
+        var ymConfirmBtn = new Button
+        {
+            Text = "확인", FontSize = 15, FontAttributes = FontAttributes.Bold, HeightRequest = 48, CornerRadius = 12,
+            BackgroundColor = dark ? Ui.Accent : Color.FromArgb("#1F2937"),
+            TextColor = Colors.White,
+        };
+        ymConfirmBtn.Clicked += async (_, _) => await ConfirmYearMonthAsync();
+
+        var ymButtons = new Grid
+        {
+            ColumnDefinitions = [new(GridLength.Star), new(GridLength.Star)],
+            ColumnSpacing = 10,
+        };
+        ymButtons.Add(ymCancelBtn, 0);
+        ymButtons.Add(ymConfirmBtn, 1);
+
+        _ymSheet = new Border
+        {
+            BackgroundColor = surface,
+            StrokeThickness = 0,
+            StrokeShape = new RoundRectangle { CornerRadius = new CornerRadius(22, 22, 0, 0) },
+            Padding = new Thickness(16, 12, 16, 18),
+            VerticalOptions = LayoutOptions.End,
+            HorizontalOptions = LayoutOptions.Fill,
+            IsVisible = false,
+            TranslationY = SheetSlideOffset,
+            Shadow = new Shadow { Brush = Brush.Black, Offset = new Point(0, -4), Radius = 14, Opacity = 0.2f },
+            Content = new VerticalStackLayout { Spacing = 6, Children = { wheelsGrid, ymButtons } },
+        };
+
         // ---- Root overlay grid ----
         var root = new Grid();
         root.Add(mainLayer);
         root.Add(_banner);
+        root.Add(_ymScrim);
+        root.Add(_ymSheet);
         root.Add(_scrim);
         root.Add(_drawerPanel);
         Content = root;
@@ -368,6 +461,11 @@ public sealed class MonthPage : ContentPage
         if (_drawerOpen)
         {
             _ = SetDrawerOpenAsync(false);
+            return true;
+        }
+        if (_ymOpen)
+        {
+            _ = SetYearMonthSheetOpenAsync(false);
             return true;
         }
         if (_selectedDay is not null)
@@ -420,14 +518,51 @@ public sealed class MonthPage : ContentPage
         Render();
     }
 
-    private async Task PickMonthAsync()
+    private async Task SetYearMonthSheetOpenAsync(bool open)
     {
-        var initial = _selectedDay ?? new DateOnly(_year, _month, 1);
-        if (await DatePickerPage.PickAsync(Navigation, initial, "날짜 이동") is not { } picked) return;
-        (_year, _month) = (picked.Year, picked.Month);
-        if (_selectedDay is not null) _selectedDay = picked;
+        if (_ymOpen == open) return;
+        _ymOpen = open;
+        if (open)
+        {
+            _yearWheel.Dark = Application.Current?.RequestedTheme == AppTheme.Dark;
+            _monthWheel.Dark = _yearWheel.Dark;
+            _yearWheel.TextScale = Prefs.TextScale;
+            _monthWheel.TextScale = Prefs.TextScale;
+            _yearWheel.SelectedIndex = Math.Clamp(_year - MinPickerYear, 0, MaxPickerYear - MinPickerYear);
+            _monthWheel.SelectedIndex = _month - 1;
+
+            _ymScrim.IsVisible = true;
+            _ymSheet.IsVisible = true;
+            await Task.WhenAll(
+                _ymScrim.FadeToAsync(1, 180, Easing.CubicOut),
+                _ymSheet.TranslateToAsync(0, 0, 220, Easing.CubicOut));
+        }
+        else
+        {
+            await Task.WhenAll(
+                _ymScrim.FadeToAsync(0, 160, Easing.CubicIn),
+                _ymSheet.TranslateToAsync(0, SheetSlideOffset, 180, Easing.CubicIn));
+            if (!_ymOpen)
+            {
+                _ymScrim.IsVisible = false;
+                _ymSheet.IsVisible = false;
+            }
+        }
+    }
+
+    private async Task ConfirmYearMonthAsync()
+    {
+        int newYear = MinPickerYear + _yearWheel.SelectedIndex;
+        int newMonth = _monthWheel.SelectedIndex + 1;
+        (_year, _month) = (newYear, newMonth);
+        if (_selectedDay is { } sel)
+        {
+            int day = Math.Min(sel.Day, DateTime.DaysInMonth(_year, _month));
+            _selectedDay = new DateOnly(_year, _month, day);
+        }
         _drawable.Selected = _selectedDay;
         Render();
+        await SetYearMonthSheetOpenAsync(false);
     }
 
     private void Move(int months)
@@ -445,7 +580,7 @@ public sealed class MonthPage : ContentPage
 
     private async void OnGridPanUpdated(object? sender, PanUpdatedEventArgs e)
     {
-        if (_animatingMonth || _drawerOpen) return;
+        if (_animatingMonth || _drawerOpen || _ymOpen) return;
         switch (e.StatusType)
         {
             case GestureStatus.Started:
@@ -496,7 +631,7 @@ public sealed class MonthPage : ContentPage
 
     private void OnGridTapped(object? sender, TappedEventArgs e)
     {
-        if (_isHorizontalPan || _animatingMonth || _drawerOpen) return;
+        if (_isHorizontalPan || _animatingMonth || _drawerOpen || _ymOpen) return;
         if (e.GetPosition(_grid) is not { } p) return;
         if (_drawable.HitTest(new PointF((float)p.X, (float)p.Y), (float)_grid.Width, (float)_grid.Height) is not { } date) return;
 
@@ -679,7 +814,11 @@ public sealed class MonthPage : ContentPage
         var app = AppHost.App;
         var cell = _currentMonth?.Find(day) ?? CalendarMonth.BuildRange(app, day, day, filter: filter)[0];
 
+        bool dark = Application.Current?.RequestedTheme == AppTheme.Dark;
         _dayHeaderTitle.Text = $"{day.Month}. {day.Day}. {Texts.Weekday(day.DayOfWeek)}";
+        _dayHeaderTitle.TextColor = cell.IsRedDay ? Ui.Red
+            : day.DayOfWeek == DayOfWeek.Saturday ? Ui.Blue
+            : dark ? Color.FromArgb("#E5E7EB") : Color.FromArgb("#111827");
         var subParts = new List<string>();
         if (cell.Info.Lunar is { } l) subParts.Add($"음력 {(l.IsLeapMonth ? "윤" : "")}{l.Month}. {l.Day}.");
         _dayHeaderSub.Text = string.Join(" · ", subParts);
@@ -870,15 +1009,39 @@ public sealed class MonthPage : ContentPage
         var tags = AppHost.App.Tags.List().Where(t => !t.Archived).ToList();
         var hidden = Prefs.HiddenTopicIds;
 
-        // Section: 내 주제 (+ 새 주제)
+        // Section: 내 주제 (All 토글 · +)
+        bool allTopicsChecked = Prefs.FilterIncludeUntagged && Prefs.FilterIncludeTodos && tags.All(t => !hidden.Contains(t.Id));
+
+        var allToggleBtn = AllToggleChip(allTopicsChecked, () =>
+        {
+            if (allTopicsChecked)
+            {
+                Prefs.HiddenTopicIds = tags.Select(t => t.Id).ToHashSet(StringComparer.Ordinal);
+                Prefs.FilterIncludeUntagged = false;
+                Prefs.FilterIncludeTodos = false;
+            }
+            else
+            {
+                Prefs.HiddenTopicIds = [];
+                Prefs.FilterIncludeUntagged = true;
+                Prefs.FilterIncludeTodos = true;
+            }
+            Render();
+        });
         var addTopicBtn = IconButton("＋", 18, () => _ = Ui.Guard(AddTopicFromDrawerAsync), "새 주제 추가");
+
+        var topicActions = new HorizontalStackLayout
+        {
+            Spacing = 4, VerticalOptions = LayoutOptions.Center,
+            Children = { allToggleBtn, addTopicBtn },
+        };
         var topicHeader = new Grid
         {
             ColumnDefinitions = [new(GridLength.Star), new(GridLength.Auto)],
             Padding = new Thickness(18, 6, 8, 4),
         };
         topicHeader.Add(new Label { Text = "내 주제", FontSize = 13, Opacity = 0.6, VerticalOptions = LayoutOptions.Center }, 0);
-        topicHeader.Add(addTopicBtn, 1);
+        topicHeader.Add(topicActions, 1);
         _drawerTopics.Add(topicHeader);
 
         // [기본] 주제 없음
@@ -981,6 +1144,34 @@ public sealed class MonthPage : ContentPage
         tap.Tapped += async (_, _) => await Ui.Guard(onTap);
         stack.GestureRecognizers.Add(tap);
         return stack;
+    }
+
+    private static View AllToggleChip(bool selected, Action onTap)
+    {
+        var box = new Border
+        {
+            Padding = new Thickness(10, 4),
+            StrokeShape = new RoundRectangle { CornerRadius = 12 },
+            Stroke = selected ? Ui.Accent : Colors.Gray.WithAlpha(0.45f),
+            StrokeThickness = 1,
+            BackgroundColor = selected ? Ui.Accent : Colors.Transparent,
+            VerticalOptions = LayoutOptions.Center,
+            Content = new Label
+            {
+                Text = "All",
+                FontSize = 12,
+                FontAttributes = selected ? FontAttributes.Bold : FontAttributes.None,
+                TextColor = selected ? Colors.White : null,
+                Opacity = selected ? 1 : 0.65,
+                VerticalTextAlignment = TextAlignment.Center,
+                HorizontalTextAlignment = TextAlignment.Center,
+            },
+        };
+        SemanticProperties.SetDescription(box, selected ? "주제 전체 해제" : "주제 전체 선택");
+        var tap = new TapGestureRecognizer();
+        tap.Tapped += (_, _) => onTap();
+        box.GestureRecognizers.Add(tap);
+        return box;
     }
 
     private static Button IconButton(string glyph, double fontSize, Action onClick, string description)

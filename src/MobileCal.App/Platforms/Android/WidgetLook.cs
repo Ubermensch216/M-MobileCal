@@ -37,6 +37,13 @@ internal sealed class WidgetLook
         else views.SetTextColor(viewId, new Android.Graphics.Color((_fixed ?? _context).GetColor(colorRes)));
     }
 
+    /// <summary>A theme colour for vector ImageView icons: following the phone, Android 12+ lets the launcher resolve it.</summary>
+    public void TintIcon(RemoteViews views, int viewId, int colorRes)
+    {
+        if (_fixed is null && OperatingSystem.IsAndroidVersionAtLeast(31)) views.SetColorStateList(viewId, "setImageTintList", colorRes);
+        else views.SetInt(viewId, "setColorFilter", (_fixed ?? _context).GetColor(colorRes));
+    }
+
     /// <summary>A fixed theme's background colour; following the phone, the layout's own colour stays.</summary>
     public void Paint(RemoteViews views, int viewId, int colorRes)
     {

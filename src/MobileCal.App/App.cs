@@ -8,6 +8,7 @@ public sealed class App : Application
     private static App? _current;
     private static bool _restyling;      // the activity is being recreated for a new theme or text size
     private static bool _backToSettings;
+    private static Func<Shell, Task>? _pendingNav;
     private bool _unlocked;
 
     public App()
@@ -19,7 +20,7 @@ public sealed class App : Application
     protected override Window CreateWindow(IActivationState? activationState)
     {
         var shell = new AppShell();
-        if (_restyling) shell.Loaded += Restyled;
+        shell.Loaded += OnShellLoaded;
         var window = new Window(shell) { Title = "M-MobileCal" };
         window.Created += (_, _) => { if (!_restyling) OnStarted(); };
         window.Resumed += (_, _) => _ = EnsureUnlockedAsync();
@@ -58,22 +59,38 @@ public sealed class App : Application
 
     /// <summary>A new event on a day (the month widget's +).</summary>
     public static void NewEvent(DateOnly day) =>
-        MainThread.BeginInvokeOnMainThread(async () =>
+        NavigateWhenReady(async shell =>
         {
-            if (Shell.Current is null) return;
-            await Shell.Current.GoToAsync("//month");
-            await Shell.Current.Navigation.PushAsync(new EventEditorPage(null, day));
+            await shell.GoToAsync("//month");
+            await shell.Navigation.PopToRootAsync(false);
+            await shell.Navigation.PushAsync(new EventEditorPage(null, day));
         });
 
     /// <summary>Open a day (from a reminder notification or a widget).</summary>
     public static void OpenDay(DateOnly day) =>
+        NavigateWhenReady(async shell =>
+        {
+            await shell.GoToAsync("//month");
+            await shell.Navigation.PopToRootAsync(false);
+            if (shell.CurrentPage is MonthPage monthPage) monthPage.OpenDay(day);
+            else await shell.Navigation.PushAsync(new DayPage(day));
+        });
+
+    /// <summary>Open the settings screen (the month widget's gear button).</summary>
+    public static void OpenSettings() =>
+        NavigateWhenReady(async shell =>
+        {
+            if (shell.CurrentPage is SettingsPage) return;
+            await shell.GoToAsync("//month");
+            await shell.Navigation.PopToRootAsync(false);
+            await shell.Navigation.PushAsync(new SettingsPage());
+        });
+
+    private static void NavigateWhenReady(Func<Shell, Task> action) =>
         MainThread.BeginInvokeOnMainThread(async () =>
         {
-            if (Shell.Current is null) return;
-            await Shell.Current.GoToAsync("//month");
-            await Shell.Current.Navigation.PopToRootAsync(false);
-            if (Shell.Current.CurrentPage is MonthPage monthPage) monthPage.OpenDay(day);
-            else await Shell.Current.Navigation.PushAsync(new DayPage(day));
+            if (Shell.Current is { IsLoaded: true } shell) await Ui.Guard(() => action(shell));
+            else _pendingNav = action;
         });
 
     /// <summary>Light, dark or the phone's own, for the app and the widgets.</summary>
@@ -108,16 +125,22 @@ public sealed class App : Application
         activity.Recreate();
     }
 
-    private static async void Restyled(object? sender, EventArgs e)
+    private static async void OnShellLoaded(object? sender, EventArgs e)
     {
         var shell = (Shell)sender!;
-        shell.Loaded -= Restyled;
-        if (_backToSettings)
-            await Ui.Guard(async () =>
-            {
-                await shell.Navigation.PushAsync(new SettingsPage(), false);
-            });
-        _restyling = false;
+        shell.Loaded -= OnShellLoaded;
+        if (_restyling)
+        {
+            if (_backToSettings)
+                await Ui.Guard(() => shell.Navigation.PushAsync(new SettingsPage(), false));
+            _restyling = false;
+            return;
+        }
+        if (_pendingNav is { } nav)
+        {
+            _pendingNav = null;
+            await Ui.Guard(() => nav(shell));
+        }
     }
 }
 

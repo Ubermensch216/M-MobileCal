@@ -13,7 +13,7 @@ namespace MobileCal.App;
 /// red, Saturdays blue), the holiday or lunar date, event bars that run across the days they cover, and to-dos. Taps open the day;
 /// ‹ › move the month (per widget), "오늘" comes back, + opens a new event. Lines per cell follow the widget's height.
 /// </summary>
-[BroadcastReceiver(Label = "M-MobileCal 월간 달력", Exported = false)]
+[BroadcastReceiver(Label = "M-MobileCal 월간 달력", Exported = true)]
 [IntentFilter([AppWidgetManager.ActionAppwidgetUpdate])]
 [MetaData(AppWidgetManager.MetaDataAppwidgetProvider, Resource = "@xml/widget_month_info")]
 public sealed class MonthWidget : AppWidgetProvider
@@ -119,7 +119,7 @@ public sealed class MonthWidget : AppWidgetProvider
     /// </summary>
     internal static int LinesPerCell(int heightDp, int rows, float fontScale)
     {
-        float cell = (heightDp - 36 - 18 - 8) / (float)Math.Max(1, rows);
+        float cell = (heightDp - 40 - 18 - 8) / (float)Math.Max(1, rows);
         float line = 9 * fontScale * 1.5f + 1;
         return Math.Clamp((int)((cell - 20) / line), 1, LineIds.Length);
     }
@@ -131,20 +131,21 @@ public sealed class MonthWidget : AppWidgetProvider
         views.SetImageViewResource(Resource.Id.month_bg, look.Pick(Resource.Drawable.widget_month_bg, Resource.Drawable.widget_month_bg_light, Resource.Drawable.widget_month_bg_dark));
         views.SetInt(Resource.Id.month_bg, "setImageAlpha", look.Alpha);
         look.Tint(views, Resource.Id.month_title, Resource.Color.widget_text);
-        look.Tint(views, Resource.Id.month_prev, Resource.Color.widget_text);
-        look.Tint(views, Resource.Id.month_next, Resource.Color.widget_text);
-        look.Tint(views, Resource.Id.month_today, Resource.Color.widget_accent);
-        look.Tint(views, Resource.Id.month_add, Resource.Color.widget_accent);
+        look.Tint(views, Resource.Id.month_today, offset == 0 ? Resource.Color.widget_text : Resource.Color.widget_accent);
+        look.TintIcon(views, Resource.Id.month_prev, Resource.Color.widget_text);
+        look.TintIcon(views, Resource.Id.month_next, Resource.Color.widget_text);
+        look.TintIcon(views, Resource.Id.month_settings, Resource.Color.widget_text);
+        look.TintIcon(views, Resource.Id.month_add, Resource.Color.widget_text);
         look.Size(views, Resource.Id.month_title, 17);
-        look.Size(views, Resource.Id.month_today, 13);
-        foreach (int button in new[] { Resource.Id.month_prev, Resource.Id.month_next, Resource.Id.month_add }) look.Size(views, button, 22);
-        views.SetTextViewText(Resource.Id.month_title, month.Year == today.Year ? $"{month.Month}월" : $"{month.Year}년 {month.Month}월");
-        views.SetViewVisibility(Resource.Id.month_today, offset == 0 ? Android.Views.ViewStates.Gone : Android.Views.ViewStates.Visible);
+        look.Size(views, Resource.Id.month_today, 14);
+        views.SetTextViewText(Resource.Id.month_title, $"{month.Year}. {month.Month:00}.");
+        views.SetViewVisibility(Resource.Id.month_today, Android.Views.ViewStates.Visible);
 
         views.SetOnClickPendingIntent(Resource.Id.month_title, OpenApp(context, null, null));
-        views.SetOnClickPendingIntent(Resource.Id.month_prev, Broadcast(context, id, ActionPrev));
-        views.SetOnClickPendingIntent(Resource.Id.month_next, Broadcast(context, id, ActionNext));
-        views.SetOnClickPendingIntent(Resource.Id.month_today, Broadcast(context, id, ActionToday));
+        views.SetOnClickPendingIntent(Resource.Id.month_prev, Broadcast(context, id, ActionPrev, 1));
+        views.SetOnClickPendingIntent(Resource.Id.month_next, Broadcast(context, id, ActionNext, 2));
+        views.SetOnClickPendingIntent(Resource.Id.month_today, Broadcast(context, id, ActionToday, 3));
+        views.SetOnClickPendingIntent(Resource.Id.month_settings, OpenApp(context, MainActivity.OpenSettingsAction, null));
         var addDay = offset == 0 ? today : new DateOnly(month.Year, month.Month, 1);
         views.SetOnClickPendingIntent(Resource.Id.month_add, OpenApp(context, MainActivity.NewEventAction, addDay));
 
@@ -244,21 +245,30 @@ public sealed class MonthWidget : AppWidgetProvider
     private static PendingIntent OpenApp(Context context, string? action, DateOnly? day)
     {
         var intent = new Intent(context, typeof(MainActivity)).SetFlags(ActivityFlags.NewTask | ActivityFlags.ClearTop);
-        if (action is not null && day is { } d)
+        if (action is not null)
         {
-            string text = CalendarMonth.Day(d);
-            // a data URI of its own per day and action: PendingIntents that differ only in extras would replace each other
-            intent.SetAction(action).PutExtra(MainActivity.DayExtra, text)
-                .SetData(Android.Net.Uri.Parse($"mobilecal://widget/{(action == MainActivity.OpenDayAction ? "day" : "new")}/{text}"));
+            intent.SetAction(action);
+            if (day is { } d)
+            {
+                string text = CalendarMonth.Day(d);
+                // a data URI of its own per day and action: PendingIntents that differ only in extras would replace each other
+                intent.PutExtra(MainActivity.DayExtra, text)
+                    .SetData(Android.Net.Uri.Parse($"mobilecal://widget/{(action == MainActivity.OpenDayAction ? "day" : "new")}/{text}"));
+            }
+            else
+            {
+                intent.SetData(Android.Net.Uri.Parse($"mobilecal://widget/action/{action}"));
+            }
         }
         return PendingIntent.GetActivity(context, 0, intent, PendingIntentFlags.UpdateCurrent | PendingIntentFlags.Immutable)!;
     }
 
-    private static PendingIntent Broadcast(Context context, int id, string action)
+    private static PendingIntent Broadcast(Context context, int id, string action, int code)
     {
-        var intent = new Intent(context, typeof(MonthWidget)).SetAction(action).PutExtra(AppWidgetManager.ExtraAppwidgetId, id)
-            .SetData(Android.Net.Uri.Parse($"mobilecal://widget/{id.ToString(CultureInfo.InvariantCulture)}/{action}"));
-        return PendingIntent.GetBroadcast(context, 0, intent, PendingIntentFlags.UpdateCurrent | PendingIntentFlags.Immutable)!;
+        var intent = new Intent(context, typeof(MonthWidget))
+            .SetAction(action)
+            .PutExtra(AppWidgetManager.ExtraAppwidgetId, id);
+        return PendingIntent.GetBroadcast(context, id * 10 + code, intent, PendingIntentFlags.UpdateCurrent | PendingIntentFlags.Immutable)!;
     }
 
     private static int? ParseColor(string? hex)
