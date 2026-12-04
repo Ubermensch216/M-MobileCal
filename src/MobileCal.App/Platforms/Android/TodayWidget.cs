@@ -34,9 +34,18 @@ public sealed class TodayWidget : AppWidgetProvider
         var (title, body) = Text(app, today);
         var open = PendingIntent.GetActivity(context, 0, new Intent(context, typeof(MainActivity)).SetFlags(ActivityFlags.NewTask),
             PendingIntentFlags.Immutable | PendingIntentFlags.UpdateCurrent);
+        var look = new WidgetLook(context);
+        // dark and see-through by design; only the "라이트" theme turns it light
+        bool light = Prefs.Theme == Microsoft.Maui.ApplicationModel.AppTheme.Light;
         foreach (int id in ids)
         {
             var views = new RemoteViews(context.PackageName, Resource.Layout.widget_today);
+            views.SetImageViewResource(Resource.Id.widget_today_bg, light ? Resource.Drawable.widget_background_light : Resource.Drawable.widget_background);
+            views.SetInt(Resource.Id.widget_today_bg, "setImageAlpha", look.Alpha);
+            views.SetTextColor(Resource.Id.widget_title, new Android.Graphics.Color(unchecked((int)(light ? 0xFF111827 : 0xFFFFFFFF))));
+            views.SetTextColor(Resource.Id.widget_body, new Android.Graphics.Color(unchecked((int)(light ? 0xE6111827 : 0xE6FFFFFF))));
+            look.Size(views, Resource.Id.widget_title, 15);
+            look.Size(views, Resource.Id.widget_body, 13);
             views.SetTextViewText(Resource.Id.widget_title, title);
             views.SetTextViewText(Resource.Id.widget_body, body);
             views.SetOnClickPendingIntent(Resource.Id.widget_root, open);

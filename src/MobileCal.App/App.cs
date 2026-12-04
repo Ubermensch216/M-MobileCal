@@ -6,6 +6,8 @@ namespace MobileCal.App;
 public sealed class App : Application
 {
     private static App? _current;
+    private static bool _restyling;      // the activity is being recreated for a new theme or text size
+    private static bool _backToSettings;
     private bool _unlocked;
 
     public App()
@@ -16,10 +18,12 @@ public sealed class App : Application
 
     protected override Window CreateWindow(IActivationState? activationState)
     {
-        var window = new Window(new AppShell()) { Title = "M-MobileCal" };
-        window.Created += (_, _) => OnStarted();
+        var shell = new AppShell();
+        if (_restyling) shell.Loaded += Restyled;
+        var window = new Window(shell) { Title = "M-MobileCal" };
+        window.Created += (_, _) => { if (!_restyling) OnStarted(); };
         window.Resumed += (_, _) => _ = EnsureUnlockedAsync();
-        window.Stopped += (_, _) => { if (Prefs.LockEnabled) _unlocked = false; };
+        window.Stopped += (_, _) => { if (Prefs.LockEnabled && !_restyling) _unlocked = false; };
         return window;
     }
 
@@ -70,10 +74,49 @@ public sealed class App : Application
             await Shell.Current.Navigation.PushAsync(new DayPage(day));
         });
 
+    /// <summary>Light, dark or the phone's own, for the app and the widgets.</summary>
     public static void SetTheme(AppTheme theme)
     {
+        if (theme == Prefs.Theme || _current is null) return;
+        var before = _current.RequestedTheme;
         Prefs.Theme = theme;
-        if (_current is not null) _current.UserAppTheme = theme;
+        _current.UserAppTheme = theme;
+        Widgets.UpdateAll(AppHost.Context);
+        if (_current.RequestedTheme != before) Restyle();
+    }
+
+    /// <summary>Text size for the app and the widgets (the app's side is applied by MainActivity.AttachBaseContext).</summary>
+    public static void SetTextSize(TextSizeChoice size)
+    {
+        if (size == Prefs.TextSize) return;
+        Prefs.TextSize = size;
+        Widgets.UpdateAll(AppHost.Context);
+        Restyle();
+    }
+
+    /// <summary>
+    /// Recreate the activity, so that every view is built in the new theme or text size (views already on screen keep their old
+    /// colours otherwise). Someone on the settings screen comes back to it.
+    /// </summary>
+    internal static void Restyle()
+    {
+        if (_restyling || MainActivity.Current is not { } activity) return;
+        _restyling = true;
+        _backToSettings = Shell.Current?.CurrentPage is SettingsPage;
+        activity.Recreate();
+    }
+
+    private static async void Restyled(object? sender, EventArgs e)
+    {
+        var shell = (Shell)sender!;
+        shell.Loaded -= Restyled;
+        if (_backToSettings)
+            await Ui.Guard(async () =>
+            {
+                await shell.GoToAsync("//more", false);
+                await shell.Navigation.PushAsync(new SettingsPage(), false);
+            });
+        _restyling = false;
     }
 }
 
@@ -95,7 +138,10 @@ public sealed class AppShell : Shell
         new() { Title = title, Route = route, ContentTemplate = new DataTemplate(make) };
 }
 
-/// <summary>Device-local preferences that are not calendar data (theme, lock, update source).</summary>
+/// <summary>The three text sizes of the settings screen.</summary>
+public enum TextSizeChoice { Normal, Large, Larger }
+
+/// <summary>Device-local preferences that are not calendar data (theme, text size, lock, update source).</summary>
 public static class Prefs
 {
     public static AppTheme Theme
@@ -103,6 +149,15 @@ public static class Prefs
         get => (AppTheme)Preferences.Default.Get("theme", (int)AppTheme.Unspecified);
         set => Preferences.Default.Set("theme", (int)value);
     }
+
+    public static TextSizeChoice TextSize
+    {
+        get => (TextSizeChoice)Math.Clamp(Preferences.Default.Get("text_size", 0), 0, 2);
+        set => Preferences.Default.Set("text_size", (int)value);
+    }
+
+    /// <summary>What the chosen text size multiplies text by (on top of the phone's own font size).</summary>
+    public static float TextScale => TextSize switch { TextSizeChoice.Large => 1.15f, TextSizeChoice.Larger => 1.3f, _ => 1f };
 
     public static bool LockEnabled
     {
@@ -128,7 +183,7 @@ public static class Prefs
         set => Preferences.Default.Set("first_day", (int)value);
     }
 
-    /// <summary>Opacity of the month widget's background, in percent.</summary>
+    /// <summary>Opacity of the home-screen widgets' background, in percent (the settings screen shows transparency = 100 - this).</summary>
     public static int WidgetOpacity
     {
         get => Math.Clamp(Preferences.Default.Get("widget_opacity", 100), 0, 100);

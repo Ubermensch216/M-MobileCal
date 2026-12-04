@@ -16,12 +16,19 @@ public sealed class MonthDrawable : IDrawable
     public bool Dark { get; set; }
     public DateOnly? Selected { get; set; }
     public float RowHeight { get; set; } = 96;
+    /// <summary>The settings' text size (a canvas does not follow the activity's font scale).</summary>
+    public float TextScale { get; set; } = 1;
 
     // ICanvas.Font/FontSize can only be set, not read: remember what was set to measure text
     private Font _font = Font.Default;
     private float _fontSize = 12;
 
-    private const float DateSize = 13, SmallSize = 9.5f, LineSize = 10.5f, LineHeight = 14, Pad = 3;
+    private const float Pad = 3;
+    private const float Fit = 0.94f;      // drawn text can come out a little wider than measured, and would wrap
+    private float DateSize => 13 * TextScale;
+    private float SmallSize => 9.5f * TextScale;
+    private float LineSize => 10.5f * TextScale;
+    private float LineHeight => 14 * TextScale;
 
     private static readonly Color Red = Ui.Red, Blue = Ui.Blue, Green = Ui.Green, Accent = Ui.Accent;
 
@@ -64,11 +71,12 @@ public sealed class MonthDrawable : IDrawable
 
         // date number (today in a filled circle)
         Color dateColor = cell.IsRedDay ? Red : cell.Date.DayOfWeek == DayOfWeek.Saturday ? Blue : Text;
-        var dateRect = new RectF(r.X + Pad, r.Y + Pad, 22, 18);
+        float dateHeight = 18 * TextScale;
+        var dateRect = new RectF(r.X + Pad, r.Y + Pad, 22 + 8 * (TextScale - 1), dateHeight);
         if (cell.IsToday)
         {
             c.FillColor = Accent;
-            c.FillRoundedRectangle(dateRect, 9);
+            c.FillRoundedRectangle(dateRect, dateHeight / 2);
             dateColor = Colors.White;
         }
         c.Font = _font = new Font("OpenSansSemibold");
@@ -80,18 +88,21 @@ public sealed class MonthDrawable : IDrawable
         c.Font = _font = Font.Default;
         if (cell.LunarText is { } lunar)
         {
-            c.FontSize = _fontSize = SmallSize;
+            var room = new RectF(dateRect.Right - 1, r.Y + Pad, r.Right - dateRect.Right, dateHeight);
+            // the narrow space beside a large date: shrink the lunar date rather than cut it to "1…"
+            float needed = c.GetStringSize(lunar, _font, SmallSize).Width;
+            c.FontSize = _fontSize = needed > room.Width * Fit ? SmallSize * room.Width * 0.85f / needed : SmallSize;
             c.FontColor = Muted.WithAlpha(alpha);
-            DrawLine(c, lunar, new RectF(r.X + 26, r.Y + Pad, r.Width - 28, 18), HorizontalAlignment.Right);
+            DrawLine(c, lunar, room, HorizontalAlignment.Right);
         }
 
-        float y = r.Y + Pad + 19;
+        float y = r.Y + Pad + dateHeight + 1;
         if (cell.Annotation is { } note)
         {
             c.FontSize = _fontSize = SmallSize;
             c.FontColor = (cell.Info.HolidayName is not null ? Red : cell.Info.FestivalName is not null ? Ui.Orange : Green).WithAlpha(alpha);
-            DrawLine(c, note, new RectF(r.X + Pad, y, r.Width - 2 * Pad, 12));
-            y += 12;
+            DrawLine(c, note, new RectF(r.X + Pad, y, r.Width - 2 * Pad, 12 * TextScale));
+            y += 12 * TextScale;
         }
 
         // events as coloured bars, then open/done to-dos; "+n" when they do not fit
@@ -136,14 +147,15 @@ public sealed class MonthDrawable : IDrawable
     /// <summary>Draw one line, cut with an ellipsis where it would leave the rectangle (DrawString would wrap it onto more lines).</summary>
     private void DrawLine(ICanvas c, string text, RectF r, HorizontalAlignment h = HorizontalAlignment.Left)
     {
-        text = text.Replace('\n', ' ');
-        if (c.GetStringSize(text, _font, _fontSize).Width > r.Width)
+        text = text.Replace('\n', ' ').Replace(' ', '\u00A0');      // no wrapping at spaces
+        float limit = r.Width * Fit;
+        if (c.GetStringSize(text, _font, _fontSize).Width > limit)
         {
             int lo = 0, hi = text.Length;
             while (lo < hi)
             {
                 int mid = (lo + hi + 1) / 2;
-                if (c.GetStringSize(text[..mid] + "…", _font, _fontSize).Width <= r.Width) lo = mid; else hi = mid - 1;
+                if (c.GetStringSize(text[..mid] + "…", _font, _fontSize).Width <= limit) lo = mid; else hi = mid - 1;
             }
             text = lo == 0 ? "" : text[..lo] + "…";
         }

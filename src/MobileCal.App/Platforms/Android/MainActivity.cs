@@ -16,13 +16,40 @@ public class MainActivity : MauiAppCompatActivity
 
     public static MainActivity? Current { get; private set; }
 
+    private Android.Content.Res.UiMode _night;
+
+    /// <summary>The settings' text size: a font scale on this activity's resources, so every control, tab and dialog follows.</summary>
+    protected override void AttachBaseContext(Context? @base)
+    {
+        if (@base?.Resources?.Configuration is { } current && Prefs.TextScale != 1f)
+        {
+            var scaled = new Android.Content.Res.Configuration(current) { FontScale = current.FontScale * Prefs.TextScale };
+            @base = @base.CreateConfigurationContext(scaled);
+        }
+        base.AttachBaseContext(@base);
+    }
+
     protected override void OnCreate(Bundle? savedInstanceState)
     {
         base.OnCreate(savedInstanceState);
         Current = this;
+        _night = Night(Resources?.Configuration);
         RequestNotificationPermission();
-        HandleIntent(Intent);
+        if (savedInstanceState is null) HandleIntent(Intent);      // a recreated activity must not open the same day again
     }
+
+    /// <summary>The phone switched between light and dark while the app follows it.</summary>
+    public override void OnConfigurationChanged(Android.Content.Res.Configuration newConfig)
+    {
+        base.OnConfigurationChanged(newConfig);
+        var night = Night(newConfig);
+        if (night == _night) return;
+        _night = night;
+        if (Prefs.Theme == Microsoft.Maui.ApplicationModel.AppTheme.Unspecified) App.Restyle();
+    }
+
+    private static Android.Content.Res.UiMode Night(Android.Content.Res.Configuration? config) =>
+        (config?.UiMode ?? default) & Android.Content.Res.UiMode.NightMask;
 
     protected override void OnNewIntent(Intent? intent)
     {

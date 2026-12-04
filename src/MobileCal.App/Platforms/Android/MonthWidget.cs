@@ -92,15 +92,15 @@ public sealed class MonthWidget : AppWidgetProvider
         var app = AppHost.App;
         var today = app.Today;
         var firstDay = Prefs.FirstDay;
-        int alpha = (int)Math.Round(Prefs.WidgetOpacity / 100.0 * 255);
-        float fontScale = context.Resources?.Configuration?.FontScale ?? 1f;
+        var look = new WidgetLook(context);
+        float fontScale = (context.Resources?.Configuration?.FontScale ?? 1f) * look.TextScale;
         foreach (int id in ids)
         {
             int offset = Store(context).GetInt(OffsetKey(id), 0);
             var shown = new DateOnly(today.Year, today.Month, 1).AddMonths(offset);
             var month = CalendarMonth.Build(app, shown.Year, shown.Month, firstDay);
             var (_, heightDp) = SizeDp(manager.GetAppWidgetOptions(id));
-            var views = Render(context, id, month, today, offset, LinesPerCell(heightDp, month.Rows, fontScale), alpha);
+            var views = Render(context, look, id, month, today, offset, LinesPerCell(heightDp, month.Rows, fontScale));
             manager.UpdateAppWidget(id, views);
         }
     }
@@ -124,11 +124,20 @@ public sealed class MonthWidget : AppWidgetProvider
         return Math.Clamp((int)((cell - 20) / line), 1, LineIds.Length);
     }
 
-    private static RemoteViews Render(Context context, int id, CalendarMonth month, DateOnly today, int offset, int maxLines, int alpha)
+    private static RemoteViews Render(Context context, WidgetLook look, int id, CalendarMonth month, DateOnly today, int offset, int maxLines)
     {
         string pkg = context.PackageName!;
         var views = new RemoteViews(pkg, Resource.Layout.widget_month);
-        views.SetInt(Resource.Id.month_bg, "setImageAlpha", alpha);
+        views.SetImageViewResource(Resource.Id.month_bg, look.Pick(Resource.Drawable.widget_month_bg, Resource.Drawable.widget_month_bg_light, Resource.Drawable.widget_month_bg_dark));
+        views.SetInt(Resource.Id.month_bg, "setImageAlpha", look.Alpha);
+        look.Tint(views, Resource.Id.month_title, Resource.Color.widget_text);
+        look.Tint(views, Resource.Id.month_prev, Resource.Color.widget_text);
+        look.Tint(views, Resource.Id.month_next, Resource.Color.widget_text);
+        look.Tint(views, Resource.Id.month_today, Resource.Color.widget_accent);
+        look.Tint(views, Resource.Id.month_add, Resource.Color.widget_accent);
+        look.Size(views, Resource.Id.month_title, 17);
+        look.Size(views, Resource.Id.month_today, 13);
+        foreach (int button in new[] { Resource.Id.month_prev, Resource.Id.month_next, Resource.Id.month_add }) look.Size(views, button, 22);
         views.SetTextViewText(Resource.Id.month_title, month.Year == today.Year ? $"{month.Month}월" : $"{month.Year}년 {month.Month}월");
         views.SetViewVisibility(Resource.Id.month_today, offset == 0 ? Android.Views.ViewStates.Gone : Android.Views.ViewStates.Visible);
 
@@ -143,7 +152,8 @@ public sealed class MonthWidget : AppWidgetProvider
         {
             var day = (DayOfWeek)(((int)month.FirstDay + i) % 7);
             views.SetTextViewText(WeekdayIds[i], Texts.Weekday(day));
-            Tint(context, views, WeekdayIds[i], day == DayOfWeek.Sunday ? Resource.Color.widget_red : day == DayOfWeek.Saturday ? Resource.Color.widget_blue : Resource.Color.widget_muted);
+            look.Tint(views, WeekdayIds[i], day == DayOfWeek.Sunday ? Resource.Color.widget_red : day == DayOfWeek.Saturday ? Resource.Color.widget_blue : Resource.Color.widget_muted);
+            look.Size(views, WeekdayIds[i], 10);
         }
 
         var lines = MonthWidgetLayout.Build(month, maxLines);
@@ -157,16 +167,19 @@ public sealed class MonthWidget : AppWidgetProvider
             for (int col = 0; col < 7; col++)
             {
                 int i = row * 7 + col;
-                views.AddView(weekId, Cell(context, pkg, month.Cells[i], lines[i]));
+                views.AddView(weekId, Cell(context, look, pkg, month.Cells[i], lines[i]));
             }
         }
         return views;
     }
 
-    private static RemoteViews Cell(Context context, string pkg, DayCell cell, IReadOnlyList<WidgetLine> lines)
+    private static RemoteViews Cell(Context context, WidgetLook look, string pkg, DayCell cell, IReadOnlyList<WidgetLine> lines)
     {
         var v = new RemoteViews(pkg, Resource.Layout.widget_month_cell);
         bool dim = !cell.InMonth;
+        look.Paint(v, Resource.Id.cell_divider, Resource.Color.widget_grid);
+        look.Size(v, Resource.Id.cell_date, 11);
+        look.Size(v, Resource.Id.cell_note, 8);
         v.SetTextViewText(Resource.Id.cell_date, cell.Date.Day.ToString(CultureInfo.InvariantCulture));
         if (cell.IsToday)
         {
@@ -175,7 +188,7 @@ public sealed class MonthWidget : AppWidgetProvider
         }
         else
         {
-            Tint(context, v, Resource.Id.cell_date,
+            look.Tint(v, Resource.Id.cell_date,
                 cell.IsRedDay ? (dim ? Resource.Color.widget_red_dim : Resource.Color.widget_red)
                 : cell.Date.DayOfWeek == DayOfWeek.Saturday ? (dim ? Resource.Color.widget_blue_dim : Resource.Color.widget_blue)
                 : dim ? Resource.Color.widget_text_dim : Resource.Color.widget_text);
@@ -193,7 +206,7 @@ public sealed class MonthWidget : AppWidgetProvider
                 : info.FestivalName is not null ? Resource.Color.widget_orange
                 : info.Term is not null ? Resource.Color.widget_green
                 : Resource.Color.widget_muted;
-            Tint(context, v, Resource.Id.cell_note, color);
+            look.Tint(v, Resource.Id.cell_note, color);
         }
 
         for (int i = 0; i < lines.Count && i < LineIds.Length; i++)
@@ -201,6 +214,7 @@ public sealed class MonthWidget : AppWidgetProvider
             int lineId = LineIds[i];
             var line = lines[i];
             v.SetViewVisibility(lineId, Android.Views.ViewStates.Visible);
+            look.Size(v, lineId, 9);
             switch (line.Kind)
             {
                 case WidgetLineKind.Event:
@@ -212,11 +226,11 @@ public sealed class MonthWidget : AppWidgetProvider
                 case WidgetLineKind.Todo:
                     v.SetTextViewText(lineId, (line.Done ? "✓" : "•") + line.Text);
                     if (!dim && !line.Done && ParseColor(line.Color) is { } c) v.SetTextColor(lineId, new Android.Graphics.Color(c));
-                    else Tint(context, v, lineId, dim || line.Done ? Resource.Color.widget_text_dim : Resource.Color.widget_text);
+                    else look.Tint(v, lineId, dim || line.Done ? Resource.Color.widget_text_dim : Resource.Color.widget_text);
                     break;
                 case WidgetLineKind.More:
                     v.SetTextViewText(lineId, line.Text);
-                    Tint(context, v, lineId, Resource.Color.widget_muted);
+                    look.Tint(v, lineId, Resource.Color.widget_muted);
                     break;
                 default:                                    // blank slot: same height, nothing drawn
                     v.SetTextViewText(lineId, " ");
@@ -225,13 +239,6 @@ public sealed class MonthWidget : AppWidgetProvider
         }
         v.SetOnClickPendingIntent(Resource.Id.cell_root, OpenApp(context, MainActivity.OpenDayAction, cell.Date));
         return v;
-    }
-
-    /// <summary>A theme colour: on Android 12+ resolved by the launcher (follows day/night switches); before that, as it is now.</summary>
-    private static void Tint(Context context, RemoteViews views, int viewId, int colorRes)
-    {
-        if (OperatingSystem.IsAndroidVersionAtLeast(31)) views.SetColorStateList(viewId, "setTextColor", colorRes);
-        else views.SetTextColor(viewId, new Android.Graphics.Color(context.GetColor(colorRes)));
     }
 
     private static PendingIntent OpenApp(Context context, string? action, DateOnly? day)

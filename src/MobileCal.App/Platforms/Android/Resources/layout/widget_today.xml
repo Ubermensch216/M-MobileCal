@@ -1,11 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<!-- The background is its own image so that the settings' transparency can fade it without fading the text. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/widget_root"
     android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:orientation="vertical"
-    android:padding="12dp"
-    android:background="@drawable/widget_background">
+    android:layout_height="match_parent">
+    <ImageView
+        android:id="@+id/widget_today_bg"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:scaleType="fitXY"
+        android:src="@drawable/widget_background" />
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="vertical"
+        android:padding="12dp">
     <TextView
         android:id="@+id/widget_title"
         android:layout_width="match_parent"
@@ -13,7 +22,7 @@
         android:textColor="#FFFFFF"
         android:textSize="15sp"
         android:textStyle="bold"
-        android:maxLines="1" />
+        android:maxLines="2" />
     <TextView
         android:id="@+id/widget_body"
         android:layout_width="match_parent"
@@ -22,4 +31,5 @@
         android:textColor="#E6FFFFFF"
         android:textSize="13sp"
         android:lineSpacingExtra="2dp" />
-</LinearLayout>
+    </LinearLayout>
+</FrameLayout>

@@ -1,4 +1,5 @@
 using DeskCal.Sync;
+using MobileCal.App.Controls;
 using MobileCal.Services;
 using MobileCal.Services.Sync;
 using MobileCal.Services.Update;
@@ -9,6 +10,7 @@ public sealed class SettingsPage : ContentPage
 {
     private readonly Label _syncStatus = Ui.Muted("");
     private readonly Label _updateStatus = Ui.Muted("");
+    private Action? _refreshPreview;
 
     public SettingsPage()
     {
@@ -22,6 +24,8 @@ public sealed class SettingsPage : ContentPage
         bool auto = cfg.AutoSync;
 
         var page = new VerticalStackLayout { Padding = new Thickness(0, 0, 0, 32) };
+
+        AddDisplaySettings(page);
 
         page.Add(Ui.Header("동기화 (GitHub 비공개 저장소)"));
         page.Add(Ui.Muted("PC의 M-DeskCal과 같은 저장소·같은 폴더를 쓰면 할 일·일정·디데이·메모·시간표가 합쳐집니다. 토큰은 저장소 1개에 Contents 읽기/쓰기만 허용한 fine-grained 토큰을 쓰세요.", 12));
@@ -67,31 +71,6 @@ public sealed class SettingsPage : ContentPage
             page.Add(Ui.SwitchRow("앱 잠금 (지문·얼굴·화면 잠금)", Prefs.LockEnabled, v => Prefs.LockEnabled = v));
         }
 
-        page.Add(Ui.Header("화면"));
-        var theme = new Picker { ItemsSource = new[] { "시스템 설정", "밝게", "어둡게" }, SelectedIndex = Prefs.Theme switch { AppTheme.Light => 1, AppTheme.Dark => 2, _ => 0 } };
-        theme.SelectedIndexChanged += (_, _) => App.SetTheme(theme.SelectedIndex switch { 1 => AppTheme.Light, 2 => AppTheme.Dark, _ => AppTheme.Unspecified });
-        page.Add(Ui.Labeled("테마", theme));
-        var firstDay = new Picker { ItemsSource = new[] { "일요일", "월요일" }, SelectedIndex = Prefs.FirstDay == DayOfWeek.Monday ? 1 : 0 };
-        firstDay.SelectedIndexChanged += (_, _) =>
-        {
-            Prefs.FirstDay = firstDay.SelectedIndex == 1 ? DayOfWeek.Monday : DayOfWeek.Sunday;
-            Widgets.UpdateAll(AppHost.Context);
-        };
-        page.Add(Ui.Labeled("한 주의 시작", firstDay));
-        int[] opacities = [100, 85, 60, 30, 0];
-        var widgetBg = new Picker
-        {
-            ItemsSource = new[] { "불투명", "조금 투명", "반투명", "많이 투명", "투명" },
-            SelectedIndex = Math.Max(0, Array.IndexOf(opacities, Prefs.WidgetOpacity)),
-        };
-        widgetBg.SelectedIndexChanged += (_, _) =>
-        {
-            if (widgetBg.SelectedIndex < 0) return;
-            Prefs.WidgetOpacity = opacities[widgetBg.SelectedIndex];
-            Widgets.UpdateAll(AppHost.Context);
-        };
-        page.Add(Ui.Labeled("월간 위젯 배경", widgetBg));
-
         page.Add(Ui.Header("앱 업데이트 (GitHub Releases)"));
         var updateRepo = new Entry { Text = Prefs.UpdateRepo, Placeholder = "https://github.com/아이디/M-MobileCal", Keyboard = Keyboard.Url };
         updateRepo.Unfocused += (_, _) => Prefs.UpdateRepo = updateRepo.Text ?? "";
@@ -107,6 +86,92 @@ public sealed class SettingsPage : ContentPage
 
         Content = new ScrollView { Content = page };
         RenderSync();
+    }
+
+    /// <summary>Theme, text size and widget transparency, under a preview of what they look like.</summary>
+    private void AddDisplaySettings(VerticalStackLayout page)
+    {
+        var preview = new SettingsPreview(AppHost.App, Prefs.FirstDay);
+        var canvas = new GraphicsView { Drawable = preview, HeightRequest = 170 + 60 * Prefs.TextScale, Margin = new Thickness(16, 4) };
+        SemanticProperties.SetDescription(canvas, "설정 미리보기");
+        void Refresh()
+        {
+            preview.Dark = Application.Current?.RequestedTheme == AppTheme.Dark;
+            preview.TextScale = Prefs.TextScale;
+            preview.Opacity = Prefs.WidgetOpacity / 100f;
+            canvas.Invalidate();
+        }
+        _refreshPreview = Refresh;
+        Refresh();
+
+        page.Add(Ui.Header("화면 미리보기"));
+        page.Add(canvas);
+
+        AppTheme[] themes = [AppTheme.Light, AppTheme.Dark, AppTheme.Unspecified];
+        page.Add(Choices("스타일(테마)", ["라이트", "다크", "폰 설정"], () => Array.IndexOf(themes, Prefs.Theme), i =>
+        {
+            App.SetTheme(themes[i]);
+            Refresh();
+        }));
+        page.Add(Choices("글꼴 크기", ["보통", "크게", "더 크게"], () => (int)Prefs.TextSize, i => App.SetTextSize((TextSizeChoice)i)));
+
+        // transparency: 0 % = solid background, 100 % = only the text over the wallpaper
+        var amount = new Label { FontSize = 12, Opacity = 0.7, HorizontalOptions = LayoutOptions.End };
+        var title = new Grid { ColumnDefinitions = [new(GridLength.Star), new(GridLength.Auto)] };
+        title.Add(new Label { Text = "바탕화면(위젯) 투명도", FontSize = 12, Opacity = 0.7 }, 0);
+        title.Add(amount, 1);
+        var gauge = new Slider { Maximum = 100, Value = 100 - Prefs.WidgetOpacity, MinimumTrackColor = Ui.Accent, ThumbColor = Ui.Accent };
+        SemanticProperties.SetDescription(gauge, "위젯 투명도");
+        amount.Text = $"{100 - Prefs.WidgetOpacity}%";
+        gauge.ValueChanged += (_, e) =>
+        {
+            int transparency = (int)Math.Round(e.NewValue / 5) * 5;
+            Prefs.WidgetOpacity = 100 - transparency;
+            amount.Text = $"{transparency}%";
+            Refresh();
+        };
+        gauge.DragCompleted += (_, _) => Widgets.UpdateAll(AppHost.Context);      // the widgets once, when the finger lifts
+        page.Add(new VerticalStackLayout { Margin = new Thickness(16, 6), Spacing = 4, Children = { title, gauge } });
+
+        var firstDay = new Picker { ItemsSource = new[] { "일요일", "월요일" }, SelectedIndex = Prefs.FirstDay == DayOfWeek.Monday ? 1 : 0 };
+        firstDay.SelectedIndexChanged += (_, _) =>
+        {
+            Prefs.FirstDay = firstDay.SelectedIndex == 1 ? DayOfWeek.Monday : DayOfWeek.Sunday;
+            preview = new SettingsPreview(AppHost.App, Prefs.FirstDay);
+            canvas.Drawable = preview;
+            Refresh();
+            Widgets.UpdateAll(AppHost.Context);
+        };
+        page.Add(Ui.Labeled("한 주의 시작", firstDay));
+    }
+
+    /// <summary>A labelled row of mutually exclusive pills.</summary>
+    private static View Choices(string label, string[] names, Func<int> selected, Action<int> pick)
+    {
+        var row = Ui.Wrap();
+        void Fill()
+        {
+            row.Children.Clear();
+            for (int i = 0; i < names.Length; i++)
+            {
+                int index = i;
+                row.Children.Add(Ui.Chip(names[i], selected() == i, () => { pick(index); Fill(); }));
+            }
+        }
+        Fill();
+        return Ui.Labeled(label, row);
+    }
+
+    protected override void OnAppearing()
+    {
+        base.OnAppearing();
+        _refreshPreview?.Invoke();
+    }
+
+    protected override void OnDisappearing()
+    {
+        base.OnDisappearing();
+        Widgets.UpdateAll(AppHost.Context);      // also covers a gauge moved without a drag (accessibility)
     }
 
     private void RenderSync()

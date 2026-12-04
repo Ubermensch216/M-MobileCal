@@ -2,6 +2,9 @@
 <!-- Month widget colours; values-night holds the dark-mode pair. On Android 12+ the launcher picks them when it applies the widget. -->
 <resources>
     <color name="widget_bg">#FFFFFF</color>
+    <!-- the background when the settings fix the theme (not overridden in values-night) -->
+    <color name="widget_bg_light">#FFFFFF</color>
+    <color name="widget_bg_dark">#1F2937</color>
     <color name="widget_text">#111827</color>
     <color name="widget_text_dim">#C3C7CE</color>
     <color name="widget_muted">#9CA3AF</color>

@@ -8,6 +8,7 @@
     android:orientation="vertical">
 
     <FrameLayout
+        android:id="@+id/cell_divider"
         android:layout_width="match_parent"
         android:layout_height="1px"
         android:background="@color/widget_grid" />

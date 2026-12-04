@@ -13,7 +13,7 @@ public sealed class MonthPage : ContentPage
     private readonly Grid _weekdays = new() { ColumnSpacing = 0, Padding = new Thickness(0, 4) };
     private readonly Label _syncLine = new() { FontSize = 11, Opacity = 0.6, HorizontalOptions = LayoutOptions.Center, Margin = new Thickness(0, 6) };
     private readonly RefreshView _refresh;
-    private readonly Button _today = new() { Text = "오늘", FontSize = 13, Padding = new Thickness(12, 0), HeightRequest = 34, CornerRadius = 17, BackgroundColor = Ui.Accent, TextColor = Colors.White };
+    private readonly Button _today = new() { Text = "오늘", FontSize = 13, Padding = new Thickness(12, 0), HeightRequest = 34 * Prefs.TextScale, CornerRadius = (int)(17 * Prefs.TextScale), BackgroundColor = Ui.Accent, TextColor = Colors.White };
     private int _year, _month;
     private bool _manualSyncing;
     private bool _suppressRefreshEvent;
@@ -135,8 +135,10 @@ public sealed class MonthPage : ContentPage
         _today.Opacity = _today.IsEnabled ? 1 : 0.35;
         _drawable.Month = month;
         _drawable.Dark = Application.Current?.RequestedTheme == AppTheme.Dark;
+        _drawable.TextScale = Prefs.TextScale;
         double height = Height > 0 ? Height : 700;
-        _drawable.RowHeight = (float)Math.Max(84, (height - 190) / month.Rows);
+        double chrome = 190 + 80 * (Prefs.TextScale - 1);          // header, weekday names and sync line grow with the text
+        _drawable.RowHeight = (float)Math.Max(84, (height - chrome) / month.Rows);
         _grid.HeightRequest = _drawable.RowHeight * month.Rows + 1;
 
         _weekdays.Children.Clear();
