@@ -1,7 +1,7 @@
 <Project>
   <PropertyGroup>
     <!-- M-MobileCal's own version (independent of M-DeskCal). Android versionCode = major*10000 + minor*100 + patch. -->
-    <MobileCalVersion>0.1.3</MobileCalVersion>
+    <MobileCalVersion>0.1.4</MobileCalVersion>
     <Version>$(MobileCalVersion)</Version>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <Company>M-DeskCal</Company>
