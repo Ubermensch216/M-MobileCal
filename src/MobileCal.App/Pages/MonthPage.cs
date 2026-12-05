@@ -450,6 +450,7 @@ public sealed class MonthPage : ContentPage
     protected override void OnAppearing()
     {
         base.OnAppearing();
+        MainActivity.UseDarkStatusIcons(Application.Current?.RequestedTheme != AppTheme.Dark);
         AppHost.App.CalendarChanged += OnCalendarChanged;
         AppHost.Sync.StatusChanged += OnSyncStatusChanged;
         Render();
@@ -458,6 +459,7 @@ public sealed class MonthPage : ContentPage
     protected override void OnDisappearing()
     {
         base.OnDisappearing();
+        MainActivity.UseDarkStatusIcons(false);     // the other pages have a dark navigation bar up there
         AppHost.App.CalendarChanged -= OnCalendarChanged;
         AppHost.Sync.StatusChanged -= OnSyncStatusChanged;
     }

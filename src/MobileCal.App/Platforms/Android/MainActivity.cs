@@ -49,6 +49,14 @@ public class MainActivity : MauiAppCompatActivity
         if (Prefs.Theme == Microsoft.Maui.ApplicationModel.AppTheme.Unspecified) App.Restyle();
     }
 
+    /// <summary>Dark clock and battery icons, for a page without a navigation bar whose light background reaches under the status bar.</summary>
+    public static void UseDarkStatusIcons(bool darkIcons)
+    {
+        if (Current?.Window is { DecorView: { } view } window
+            && AndroidX.Core.View.WindowCompat.GetInsetsController(window, view) is { } bars)
+            bars.AppearanceLightStatusBars = darkIcons;
+    }
+
     private static Android.Content.Res.UiMode Night(Android.Content.Res.Configuration? config) =>
         (config?.UiMode ?? default) & Android.Content.Res.UiMode.NightMask;
 
