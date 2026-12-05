@@ -180,6 +180,20 @@ internal static class Ui
         }
     }
 
+    /// <summary>
+    /// The user's own sync. When the round stops with a question (a mass deletion, another database), the question is shown and the
+    /// round runs again only if the user agrees. Returns null when nothing ran to the end.
+    /// </summary>
+    public static async Task<DeskCal.Sync.GitSyncReport?> SyncByUser(Page page)
+    {
+        var sync = AppHost.Sync;
+        var report = await sync.RunAsync(MobileCal.Services.Sync.SyncTrigger.User);
+        if (report is null && sync.Status is { NeedsConfirm: true, LastError: { } question }
+            && await page.DisplayAlertAsync("동기화 확인", question, "계속", "취소"))
+            report = await sync.RunConfirmedAsync();
+        return report;
+    }
+
     public static Task Toast(string message) =>
         MainThread.InvokeOnMainThreadAsync(() => Android.Widget.Toast.MakeText(AppHost.Context, message, Android.Widget.ToastLength.Short)!.Show());
 }

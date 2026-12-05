@@ -454,7 +454,10 @@ public sealed class MonthPage : ContentPage
         AppHost.App.CalendarChanged += OnCalendarChanged;
         AppHost.Sync.StatusChanged += OnSyncStatusChanged;
         Render();
+        if (AppHost.Sync.Status.NeedsConfirm) ShowBanner(ConfirmNeededBanner, durationMs: 5000);     // automatic rounds are waiting
     }
+
+    private const string ConfirmNeededBanner = "⚠ 동기화 확인이 필요합니다. 위쪽의 동기화 버튼을 눌러 주세요.";
 
     protected override void OnDisappearing()
     {
@@ -496,6 +499,11 @@ public sealed class MonthPage : ContentPage
         {
             key = "running";
             message = "동기화하는 중…";
+        }
+        else if (s.NeedsConfirm)
+        {
+            key = "confirm:" + s.LastError;
+            message = ConfirmNeededBanner;
         }
         else if (s.LastError is { } err)
         {
@@ -695,9 +703,10 @@ public sealed class MonthPage : ContentPage
         try
         {
             ShowBanner("동기화하는 중…", durationMs: 5000);
-            var report = await AppHost.Sync.RunAsync(SyncTrigger.User);
+            var report = await Ui.SyncByUser(this);
             Render();
-            if (AppHost.Sync.Status.LastError is { } err) ShowBanner("동기화 실패: " + err, durationMs: 3500);
+            if (AppHost.Sync.Status.NeedsConfirm) ShowBanner("동기화를 보류했습니다. 아무것도 바꾸지 않았습니다.", durationMs: 3500);
+            else if (AppHost.Sync.Status.LastError is { } err) ShowBanner("동기화 실패: " + err, durationMs: 3500);
             else if (report is not null) ShowBanner(report.Summary(), durationMs: 2800);
         }
         finally

@@ -247,6 +247,64 @@ public sealed class SyncCoordinatorTests : IDisposable
         Assert.False(c.NextAllowed() > _phone.App.LocalNow);
     }
 
+    /// <summary>Phone and PC share 20 to-dos; then the PC deletes 15 of them and publishes that.</summary>
+    private async Task<(SyncCoordinator Phone, MemoryRemote Remote)> MassDeletionOnThePc()
+    {
+        var remote = new MemoryRemote();
+        var phone = Coordinator(_phone, remote);
+        var pc = Coordinator(_pc, remote);
+        var ids = Enumerable.Range(0, 20).Select(i => _pc.App.Items.Add("2026-12-05", $"할 일 {i}").Id).ToList();
+        await pc.RunAsync(SyncTrigger.User);
+        await phone.RunAsync(SyncTrigger.User);
+        Assert.Equal(20, _phone.App.Items.GetByDay("2026-12-05").Count);
+
+        _pc.Clock.Local = _pc.Clock.Local.AddMinutes(5);
+        foreach (var id in ids.Take(15)) _pc.App.Items.SoftDelete(id);
+        await pc.RunConfirmedAsync();
+        return (phone, remote);
+    }
+
+    [Fact]
+    public async Task A_mass_deletion_changes_nothing_and_stops_automatic_rounds_until_the_user_agrees()
+    {
+        var (phone, remote) = await MassDeletionOnThePc();
+        int commits = remote.Messages.Count;
+
+        Assert.Null(await phone.RunAsync(SyncTrigger.Periodic));
+        Assert.True(phone.Status.NeedsConfirm);
+        Assert.Contains("이 폰에서 15개", phone.Status.LastError);
+        Assert.Equal(20, _phone.App.Items.GetByDay("2026-12-05").Count);
+        Assert.False(phone.NextAllowed() > _phone.App.LocalNow);       // a question is not a failure
+
+        Assert.Null(await phone.RunAsync(SyncTrigger.Resume));         // waits for the user
+        Assert.Null(await phone.RunAsync(SyncTrigger.User));           // the user's button asks, it does not go ahead by itself
+        Assert.True(phone.Status.NeedsConfirm);
+        Assert.Equal(20, _phone.App.Items.GetByDay("2026-12-05").Count);
+        Assert.Equal(commits, remote.Messages.Count);
+
+        Assert.NotNull(await phone.RunConfirmedAsync());
+        Assert.False(phone.Status.NeedsConfirm);
+        Assert.Null(phone.Status.LastError);
+        Assert.Equal(5, _phone.App.Items.GetByDay("2026-12-05").Count);
+        Assert.NotNull(await phone.RunAsync(SyncTrigger.Periodic));
+    }
+
+    [Fact]
+    public async Task A_database_other_than_the_last_synced_one_is_asked_about_in_the_phones_words()
+    {
+        var remote = new MemoryRemote();
+        var phone = Coordinator(_phone, remote);
+        _phone.App.Items.Add("2026-12-05", "폰의 할 일");
+        await phone.RunAsync(SyncTrigger.User);
+        _phone.App.Settings.SetString(DeskCal.Sync.CalendarFolderSync.BaseIdKey, "an-older-copy");
+
+        Assert.Null(await phone.RunAsync(SyncTrigger.AppStart));
+        Assert.True(phone.Status.NeedsConfirm);
+        Assert.StartsWith("이 폰의 달력이", phone.Status.LastError);
+        phone.Config = phone.Config;                                   // saving the settings lets automatic rounds look again
+        Assert.False(phone.Status.NeedsConfirm);
+    }
+
     [Theory]
     [InlineData("https://github.com/Ubermensch216/my-cal.git", "Ubermensch216", "my-cal")]
     [InlineData("https://github.com/a/b", "a", "b")]

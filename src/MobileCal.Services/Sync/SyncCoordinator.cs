@@ -19,7 +19,8 @@ public sealed record SyncConfig(string RepoUrl, string Folder, string DeviceName
 /// <summary>Why a round ran: automatic rounds respect the back-off after failures, a user's round never waits.</summary>
 public enum SyncTrigger { User, AppStart, Resume, AfterEdit, Periodic }
 
-public sealed record SyncStatus(bool Running, string LastResult, DateTime? LastSuccessLocal, string? LastError, bool NeedsToken, string? LastDetail = null);
+/// <param name="NeedsConfirm">The last round stopped before changing anything and <paramref name="LastError"/> is its question to the user.</param>
+public sealed record SyncStatus(bool Running, string LastResult, DateTime? LastSuccessLocal, string? LastError, bool NeedsToken, string? LastDetail = null, bool NeedsConfirm = false);
 
 /// <summary>Repository addresses, parsed exactly as M-DeskCal's transport parses them ("owner/repo", https or git@ addresses).</summary>
 public static class GitHubRepo
@@ -35,7 +36,8 @@ public static class GitHubRepo
 /// <summary>
 /// Runs the shared sync round (<see cref="CalendarFolderSync"/>, the same merge code the desktop runs) over the GitHub transport.
 /// One round at a time; automatic rounds back off after failures; an authentication failure stops automatic rounds until the
-/// user saves a token again. Afterwards the calendar is refreshed (holidays, repeating to-dos) and <see cref="AppServices.CalendarChanged"/> fires.
+/// user saves a token again. A round that looks like it could lose data (a mass deletion, or a database other than the one last
+/// synced) changes nothing and stops automatic rounds until the user has seen the question (<see cref="RunConfirmedAsync"/>). Afterwards the calendar is refreshed (holidays, repeating to-dos) and <see cref="AppServices.CalendarChanged"/> fires.
 /// </summary>
 public sealed class SyncCoordinator(AppServices app, ITokenStore tokens, Func<SyncConfig, string, ICalendarFolderRemote> remoteFactory)
 {
@@ -64,6 +66,7 @@ public sealed class SyncCoordinator(AppServices app, ITokenStore tokens, Func<Sy
             app.Settings.SetBool(P + "auto", value.AutoSync);
             app.Settings.Remove(P + "auth_failed");
             app.Settings.Remove(P + "failures");
+            app.Settings.Remove(P + "needs_confirm");       // the next round asks again if there is still something to ask
             StatusChanged?.Invoke();
         }
     }
@@ -74,7 +77,8 @@ public sealed class SyncCoordinator(AppServices app, ITokenStore tokens, Func<Sy
             ? DateTimeOffset.FromUnixTimeMilliseconds(v).LocalDateTime : null,
         app.Settings.GetString(P + "last_error"),
         app.Settings.GetBool(P + "auth_failed", false),
-        app.Settings.GetString(P + "last_detail"));
+        app.Settings.GetString(P + "last_detail"),
+        app.Settings.GetBool(P + "needs_confirm", false));
 
     public async Task SaveTokenAsync(string? token)
     {
@@ -98,12 +102,18 @@ public sealed class SyncCoordinator(AppServices app, ITokenStore tokens, Func<Sy
     }
 
     /// <summary>One round. Returns the report, or null with the reason in <see cref="SyncStatus.LastError"/>.</summary>
-    public async Task<GitSyncReport?> RunAsync(SyncTrigger trigger, CancellationToken ct = default)
+    public Task<GitSyncReport?> RunAsync(SyncTrigger trigger, CancellationToken ct = default) => RunRoundAsync(trigger, confirmed: false, ct);
+
+    /// <summary>The user read the question in <see cref="SyncStatus.LastError"/> and wants the round to go ahead. Only ever on that answer.</summary>
+    public Task<GitSyncReport?> RunConfirmedAsync(CancellationToken ct = default) => RunRoundAsync(SyncTrigger.User, confirmed: true, ct);
+
+    private async Task<GitSyncReport?> RunRoundAsync(SyncTrigger trigger, bool confirmed, CancellationToken ct)
     {
         var cfg = Config;
         if (!cfg.IsConfigured) return null;
         bool automatic = trigger != SyncTrigger.User;
-        if (automatic && (!cfg.AutoSync || app.Settings.GetBool(P + "auth_failed", false) || app.LocalNow < NextAllowed())) return null;
+        if (automatic && (!cfg.AutoSync || app.Settings.GetBool(P + "auth_failed", false) || app.Settings.GetBool(P + "needs_confirm", false)
+                          || app.LocalNow < NextAllowed())) return null;
         if (!await _gate.WaitAsync(0, ct).ConfigureAwait(false))
         {
             if (automatic || Interlocked.CompareExchange(ref _userWaiting, 1, 0) != 0) return null;       // automatic rounds skip; at most one user round queues behind an in-flight round
@@ -118,7 +128,8 @@ public sealed class SyncCoordinator(AppServices app, ITokenStore tokens, Func<Sy
             if (string.IsNullOrEmpty(token)) { Fail("GitHub 토큰을 입력하세요.", auth: true); return null; }
 
             Directory.CreateDirectory(app.SyncDir);
-            var options = new FolderSyncOptions(RemoteIdOf(cfg), cfg.Folder, Path.Combine(app.SyncDir, "base.json"), app.BackupDir, cfg.DeviceName);
+            var options = new FolderSyncOptions(RemoteIdOf(cfg), cfg.Folder, Path.Combine(app.SyncDir, "base.json"), app.BackupDir, cfg.DeviceName)
+                { AskBeforeRisk = true, Confirmed = confirmed };
             var engine = new CalendarFolderSync(app.Db, app.NewSnapshot());
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
             timeout.CancelAfter(TimeSpan.FromMinutes(15));       // the first sync of a large calendar downloads many files
@@ -134,9 +145,15 @@ public sealed class SyncCoordinator(AppServices app, ITokenStore tokens, Func<Sy
             app.Settings.Remove(P + "last_error");
             app.Settings.Remove(P + "last_detail");
             app.Settings.Remove(P + "failures");
+            app.Settings.Remove(P + "needs_confirm");
             if (report.HolidaysChanged) app.ReloadHolidays();
             if (report.ChangedLocal) { app.ExtendSeries(); app.NotifyChanged(); }
             return report;
+        }
+        catch (GitException ex) when (ex.NeedsConfirmation)
+        {
+            Ask(ex.Message.Replace("이 컴퓨터", "이 폰"));       // the shared messages are written for the desktop
+            return null;
         }
         catch (GitException ex)
         {
@@ -179,8 +196,18 @@ public sealed class SyncCoordinator(AppServices app, ITokenStore tokens, Func<Sy
         return DateTimeOffset.FromUnixTimeMilliseconds(ms).LocalDateTime.AddMinutes(Math.Min(60, 1 << Math.Min(failures, 6)));
     }
 
+    /// <summary>Not a failure (no back-off): nothing was changed, and automatic rounds wait for the user's answer.</summary>
+    private void Ask(string question)
+    {
+        app.Settings.SetString(P + "last_error", question);
+        app.Settings.SetString(P + "last_result", "확인 필요: " + question);
+        app.Settings.Remove(P + "last_detail");
+        app.Settings.SetBool(P + "needs_confirm", true);
+    }
+
     private void Fail(string message, bool auth, string? detail = null)
     {
+        app.Settings.Remove(P + "needs_confirm");       // last_error is no longer the question; the next round asks again
         if (string.IsNullOrEmpty(detail)) app.Settings.Remove(P + "last_detail");
         else app.Settings.SetString(P + "last_detail", detail.Length > 1500 ? detail[..1500] : detail);
         app.Settings.SetString(P + "last_error", message);

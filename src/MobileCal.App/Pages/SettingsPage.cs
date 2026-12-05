@@ -48,7 +48,7 @@ public sealed class SettingsPage : ContentPage
         {
             if (!sync.Config.IsConfigured) { await DisplayAlertAsync("동기화", "먼저 저장소 주소를 입력하고 저장하세요.", "확인"); return; }
             _syncStatus.Text = "동기화하는 중…";
-            var report = await sync.RunAsync(SyncTrigger.User);
+            var report = await Ui.SyncByUser(this);
             RenderSync();
             if (report is not null && report.Warnings.Count > 0) await DisplayAlertAsync("동기화 경고", string.Join("\n", report.Warnings), "확인");
         }));
@@ -178,6 +178,7 @@ public sealed class SettingsPage : ContentPage
     {
         var s = AppHost.Sync.Status;
         _syncStatus.Text = (s.NeedsToken ? "⚠ 토큰이 없거나 거부되어 자동 동기화를 멈췄습니다. 토큰을 다시 입력하세요.\n" : "")
+                           + (s.NeedsConfirm ? "⚠ 확인이 필요해 자동 동기화를 멈췄습니다. '지금 동기화'를 눌러 내용을 확인하세요.\n" : "")
                            + (s.LastSuccessLocal is { } t ? $"마지막 성공: {t:yyyy-MM-dd HH:mm}\n" : "")
                            + "결과: " + s.LastResult
                            + (string.IsNullOrEmpty(s.LastDetail) ? "" : "\n\n상세: " + s.LastDetail);

@@ -15,6 +15,6 @@
          false = use the DeskCal.* packages from the local feed (release builds, after D4). -->
     <UseLocalDeskCal Condition="'$(UseLocalDeskCal)' == ''">true</UseLocalDeskCal>
     <DeskCalRoot>$([MSBuild]::NormalizeDirectory('$(MSBuildThisFileDirectory)', '..', 'M-DeskCal'))</DeskCalRoot>
-    <DeskCalPackageVersion>0.1.0-beta.1</DeskCalPackageVersion>
+    <DeskCalPackageVersion>0.1.0-beta.2</DeskCalPackageVersion>
   </PropertyGroup>
 </Project>
