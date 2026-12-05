@@ -54,7 +54,7 @@ M-MobileCal 저장소는 **공개**라서, 폰의 토큰에는 **동기화 저�
 powershell -ExecutionPolicy Bypass -File tools\test.ps1 -Device
 ```
 
-단위 테스트 → 에뮬레이터에 디버그 앱 설치·실행. 이어서 [TEST_CHECKLIST.md](TEST_CHECKLIST.md)의 항목을 확인합니다. 최소한 **더보기 → 자체 점검이 모두 ✓**여야 합니다.
+단위 테스트 → 에뮬레이터에 디버그 앱 설치·실행. 이어서 [TEST_CHECKLIST.md](TEST_CHECKLIST.md)의 항목을 확인합니다. 최소한 **단위 테스트가 모두 통과**해야 합니다. 음력·절기·공휴일·반복 규칙·동기화 형식의 자체 점검도 단위 테스트에 들어 있지만 PC에서만 확인됩니다. 기기에서 돌리는 자체 점검 화면은 0.1.3부터 들어가는 메뉴가 없습니다.
 
 배포본은 디버그 빌드와 달리 **트리밍(쓰지 않는 코드 제거)과 AOT**를 거치므로, 바뀐 것이 많으면 **릴리스 빌드 그대로 에뮬레이터에서** 한 번 더 확인합니다(x64용으로 빌드, 디버그 키 서명).
 
@@ -66,7 +66,7 @@ dotnet publish src/MobileCal.App -f net10.0-android -c Release -p:ReleaseRid=and
 adb install -r src\MobileCal.App\bin\Release\net10.0-android\com.mdeskcal.mobilecal-Signed.apk
 ```
 
-확인할 것: 앱이 열림 · 자체 점검 모두 ✓ · **동기화** 버튼으로 받기 성공 · 날짜 화면 · 설정 화면.
+확인할 것: 앱이 열림 · **동기화** 버튼으로 받기 성공 · 날짜를 눌렀을 때의 분할 화면 · 설정 화면 · 홈 화면 위젯.
 
 ## 4. 서명 빌드
 
@@ -129,7 +129,7 @@ gh release create v0.1.1 release\M-MobileCal-0.1.1.apk release\M-MobileCal-0.1.1
 
 > **이미 디버그 빌드를 설치한 폰**(에뮬레이터·USB 설치 포함)은 서명 키가 달라 그 위에 덮어 설치할 수 없습니다("패키지가 기존 패키지와 충돌합니다"). 먼저 **지금 동기화**로 변경 사항을 GitHub에 올린 뒤 앱을 지우고 설치하세요. 달력은 저장소에서 다시 받고, 토큰만 다시 입력하면 됩니다.
 
-**업데이트** — 폰에서 **더보기 → 설정 → 앱 업데이트**:
+**업데이트** — 폰에서 **☰(왼쪽 패널) → ⚙(설정) → 앱 업데이트** (0.1.2까지의 앱에서는 **더보기 → 설정 → 앱 업데이트**):
 
 1. 앱 저장소: `https://github.com/Ubermensch216/M-MobileCal`
 2. **업데이트 확인** → 새 버전과 릴리스 설명이 뜨면 **업데이트**
@@ -153,7 +153,7 @@ gh release create v0.1.1 release\M-MobileCal-0.1.1.apk release\M-MobileCal-0.1.1
 ## 8. 배포 전 점검표
 
 - [ ] `MobileCalVersion`을 올렸다 (이전 릴리스보다 큼)
-- [ ] `tools\test.ps1 -Device` 통과, 자체 점검 모두 ✓
+- [ ] `tools\test.ps1 -Device` 통과 (단위 테스트, 디버그 앱 설치·실행)
 - [ ] (변경이 크면) x64 릴리스 빌드로 에뮬레이터 확인
 - [ ] M-MobileCal, M-DeskCal 모두 커밋·푸시됨
 - [ ] `package-android.ps1 -KeyStore ...` 출력에 경고 없음, 서명 DN이 `CN=M-MobileCal`, 인증서 SHA-256이 기록과 같음
