@@ -126,6 +126,94 @@ public sealed class MonthWidgetLayoutTests : IDisposable
     }
 }
 
+public sealed class TodayWidgetLayoutTests : IDisposable
+{
+    private readonly AppFixture _f = new();
+    public void Dispose() => _f.Dispose();
+
+    private void Event(string title, DateOnly start, DateOnly? end = null, TimeOnly? time = null, string? color = null) =>
+        _f.App.EventSeries.Create(new EventDraft(title, "", start, time, end, null, new RecurrenceRule(), color, []));
+
+    [Fact]
+    public void Includes_only_todays_events_and_open_todos_in_clean_order()
+    {
+        var today = new DateOnly(2026, 12, 7);
+        // yesterday and tomorrow must not appear
+        Event("어제 일정", today.AddDays(-1), time: new TimeOnly(10, 0));
+        Event("내일 일정", today.AddDays(1), time: new TimeOnly(9, 0));
+        _f.App.Items.Add("2026-12-06", "어제 할 일");
+        _f.App.Items.Add("2026-12-08", "내일 할 일");
+
+        // today: multi-day continuing from yesterday, timed events out of order, all-day event, open & done todos
+        Event("오후 회의", today, time: new TimeOnly(15, 0), color: "#2F54EB");
+        Event("오전 치과", today, time: new TimeOnly(9, 30));
+        Event("출장", today.AddDays(-1), end: today.AddDays(1), time: new TimeOnly(8, 0), color: "#E64980");
+        Event("워크숍", today);
+
+        var openTodo = _f.App.Items.Add("2026-12-07", "장보기\n우유");
+        _f.App.Items.SetTextColor(openTodo.Id, "#2E9E5B");
+        var doneTodo = _f.App.Items.Add("2026-12-07", "이미 끝난 할 일");
+        _f.App.Items.SetDone(doneTodo.Id, true);
+
+        var content = TodayWidgetLayout.Build(_f.App, today, maxRows: 10);
+
+        Assert.Equal("12월 7일", content.DateText);
+        Assert.Equal("월", content.WeekdayText);
+        Assert.False(content.IsRedDay);
+        Assert.False(content.IsSaturday);
+        Assert.Null(content.EmptyText);
+
+        Assert.Equal(5, content.Rows.Count);
+        // all-day / continuing multi-day first, then chronological timed events, then open todos
+        Assert.Equal(["워크숍", "출장", "오전 치과", "오후 회의", "장보기"], content.Rows.Select(r => r.Title));
+        Assert.Equal([TodayWidgetRowKind.Event, TodayWidgetRowKind.Event, TodayWidgetRowKind.Event, TodayWidgetRowKind.Event, TodayWidgetRowKind.Todo],
+            content.Rows.Select(r => r.Kind));
+        Assert.Equal([null, null, "09:30", "15:00", null], content.Rows.Select(r => r.TimeText));
+        Assert.Equal("#E64980", content.Rows[1].Color);
+        Assert.Equal("#2F54EB", content.Rows[3].Color);
+        Assert.Equal("#2E9E5B", content.Rows[4].Color);
+    }
+
+    [Fact]
+    public void Overflow_summarizes_hidden_events_and_todos_by_category()
+    {
+        var today = new DateOnly(2026, 12, 7);
+        Event("회의 1", today, time: new TimeOnly(9, 0));
+        Event("회의 2", today, time: new TimeOnly(11, 0));
+        Event("회의 3", today, time: new TimeOnly(14, 0));
+        _f.App.Items.Add("2026-12-07", "할 일 1");
+        _f.App.Items.Add("2026-12-07", "할 일 2");
+
+        var fit3 = TodayWidgetLayout.Build(_f.App, today, maxRows: 3);
+        Assert.Equal(["회의 1", "회의 2", "일정 +1 · 할 일 +2"], fit3.Rows.Select(r => r.Title));
+        Assert.Equal(TodayWidgetRowKind.More, fit3.Rows[^1].Kind);
+
+        var fit4 = TodayWidgetLayout.Build(_f.App, today, maxRows: 4);
+        Assert.Equal(["회의 1", "회의 2", "회의 3", "할 일 +2"], fit4.Rows.Select(r => r.Title));
+
+        var fit1 = TodayWidgetLayout.Build(_f.App, today, maxRows: 1);
+        Assert.Equal(["일정 3 · 할 일 2"], fit1.Rows.Select(r => r.Title));
+    }
+
+    [Fact]
+    public void Empty_state_distinguishes_no_items_from_all_todos_completed_and_marks_holidays()
+    {
+        var christmas = new DateOnly(2026, 12, 25);
+        var empty = TodayWidgetLayout.Build(_f.App, christmas, maxRows: 5);
+        Assert.True(empty.IsRedDay);
+        Assert.Equal(TodayAnnotationKind.Holiday, empty.AnnotationKind);
+        Assert.False(string.IsNullOrEmpty(empty.Annotation));
+        Assert.Empty(empty.Rows);
+        Assert.Equal("오늘 일정과 할 일이 없습니다", empty.EmptyText);
+
+        var done = _f.App.Items.Add("2026-12-25", "선물 포장");
+        _f.App.Items.SetDone(done.Id, true);
+        var allDone = TodayWidgetLayout.Build(_f.App, christmas, maxRows: 5);
+        Assert.Empty(allDone.Rows);
+        Assert.Equal("오늘 할 일을 모두 마쳤습니다", allDone.EmptyText);
+    }
+}
+
 public sealed class SyncCoordinatorTests : IDisposable
 {
     private readonly AppFixture _phone = new();
