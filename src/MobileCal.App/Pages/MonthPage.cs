@@ -8,7 +8,8 @@ namespace MobileCal.App.Pages;
 
 /// <summary>
 /// Full-screen month calendar with horizontal swipe (right = previous month, left = next month),
-/// 50:50 split view when a date is tapped (top: full month, bottom: selected day's events &amp; to-dos),
+/// 50:50 split view when a date is tapped (top: full month, bottom: selected day's events &amp; to-dos;
+/// swipe left/right on the day panel for next/previous day, swipe down to close back to the full month),
 /// left slide-out drawer for topic filtering and bottom navigation menus, and transient system message overlay.
 /// </summary>
 public sealed class MonthPage : ContentPage
@@ -32,8 +33,9 @@ public sealed class MonthPage : ContentPage
     private readonly Button _collapseSplitBtn;
 
     // Split view bottom panel
-    private readonly View _splitDivider;
+    private readonly SwipeContainer _splitSheet;
     private readonly Grid _splitBottomPanel;
+    private readonly ScrollView _dayScroll;
     private readonly Label _dayHeaderTitle = new() { FontSize = 16, FontAttributes = FontAttributes.Bold, VerticalOptions = LayoutOptions.Center };
     private readonly Label _dayHeaderSub = new() { FontSize = 12, Opacity = 0.6, VerticalOptions = LayoutOptions.Center };
     private readonly VerticalStackLayout _dayList = new() { Padding = new Thickness(0, 0, 0, 12) };
@@ -66,10 +68,11 @@ public sealed class MonthPage : ContentPage
     private bool _manualSyncing;
     private string? _lastBannerSyncKey;
 
-    // Horizontal pan state
+    // Horizontal pan & split-sheet swipe state
     private double _panTotalX, _panTotalY;
     private bool _isHorizontalPan;
     private bool _animatingMonth;
+    private bool _animatingSplit;
 
     public MonthPage()
     {
@@ -162,14 +165,12 @@ public sealed class MonthPage : ContentPage
         var dividerGrid = new Grid
         {
             RowDefinitions = [new(1), new(GridLength.Auto)],
-            IsVisible = false,
         };
         dividerGrid.Add(new BoxView { HeightRequest = 1, Color = dividerColor }, 0, 0);
         dividerGrid.Add(handlePill, 0, 1);
         var handleTap = new TapGestureRecognizer();
         handleTap.Tapped += (_, _) => CloseSplitView();
         dividerGrid.GestureRecognizers.Add(handleTap);
-        _splitDivider = dividerGrid;
 
         // ---- Split view bottom panel (selected day events & to-dos) ----
         var addEventBtn = new Button
@@ -212,24 +213,39 @@ public sealed class MonthPage : ContentPage
         addTodoBar.Add(_newItem, 0);
         addTodoBar.Add(addTodoBtn, 1);
 
+        _dayScroll = new ScrollView { Content = _dayList };
         _splitBottomPanel = new Grid
         {
             RowDefinitions = [new(GridLength.Auto), new(GridLength.Star), new(GridLength.Auto)],
-            IsVisible = false,
         };
         _splitBottomPanel.Add(dayHeader, 0, 0);
-        _splitBottomPanel.Add(new ScrollView { Content = _dayList }, 0, 1);
+        _splitBottomPanel.Add(_dayScroll, 0, 1);
         _splitBottomPanel.Add(addTodoBar, 0, 2);
+
+        _splitSheet = new SwipeContainer
+        {
+            RowDefinitions = [new(GridLength.Auto), new(GridLength.Star)],
+            BackgroundColor = surface,
+            IsClippedToBounds = true,
+            IsVisible = false,
+            ScrollableChild = _dayScroll,
+            InputChild = _newItem,
+            CanStartGesture = () => _selectedDay is not null && !_animatingSplit && !_animatingMonth && !_drawerOpen && !_ymOpen,
+        };
+        _splitSheet.Add(dividerGrid, 0, 0);
+        _splitSheet.Add(_splitBottomPanel, 0, 1);
+        _splitSheet.SwipeMoved += OnSplitSwipeMoved;
+        _splitSheet.SwipeEnded += OnSplitSwipeEnded;
 
         // ---- Body grid (switches between full month and 50:50 split) ----
         _bodyGrid = new Grid
         {
-            RowDefinitions = [new(GridLength.Auto), new(GridLength.Star), new(GridLength.Auto), new(0)],
+            RowDefinitions = [new(GridLength.Auto), new(GridLength.Star), new(0)],
+            IsClippedToBounds = true,
         };
         _bodyGrid.Add(_weekdays, 0, 0);
         _bodyGrid.Add(_gridContainer, 0, 1);
-        _bodyGrid.Add(_splitDivider, 0, 2);
-        _bodyGrid.Add(_splitBottomPanel, 0, 3);
+        _bodyGrid.Add(_splitSheet, 0, 2);
 
         // ---- Floating "+" button for quick new event ----
         _fab = new Border
@@ -596,7 +612,7 @@ public sealed class MonthPage : ContentPage
 
     private async void OnGridPanUpdated(object? sender, PanUpdatedEventArgs e)
     {
-        if (_animatingMonth || _drawerOpen || _ymOpen) return;
+        if (_animatingMonth || _animatingSplit || _drawerOpen || _ymOpen) return;
         switch (e.StatusType)
         {
             case GestureStatus.Started:
@@ -647,7 +663,7 @@ public sealed class MonthPage : ContentPage
 
     private void OnGridTapped(object? sender, TappedEventArgs e)
     {
-        if (_isHorizontalPan || _animatingMonth || _drawerOpen || _ymOpen) return;
+        if (_isHorizontalPan || _animatingMonth || _animatingSplit || _drawerOpen || _ymOpen) return;
         if (e.GetPosition(_grid) is not { } p) return;
         if (_drawable.HitTest(new PointF((float)p.X, (float)p.Y), (float)_grid.Width, (float)_grid.Height) is not { } date) return;
 
@@ -661,31 +677,131 @@ public sealed class MonthPage : ContentPage
         SetSplitDay(date);
     }
 
+    private void MoveDay(int days)
+    {
+        if (_selectedDay is not { } current) return;
+        var next = current.AddDays(days);
+        (_year, _month) = (next.Year, next.Month);
+        _selectedDay = next;
+        _drawable.Selected = next;
+        Render();
+        _ = _dayScroll.ScrollToAsync(0, 0, false);
+    }
+
+    private void OnSplitSwipeMoved(SwipeAxis axis, double deltaDp)
+    {
+        if (_animatingSplit || _selectedDay is null) return;
+        if (axis == SwipeAxis.Horizontal)
+        {
+            _splitBottomPanel.TranslationX = Math.Clamp(deltaDp * 0.65, -160, 160);
+        }
+        else if (axis == SwipeAxis.VerticalDown)
+        {
+            double dy = Math.Max(0, deltaDp);
+            double h = _splitSheet.Height > 0 ? _splitSheet.Height : 360;
+            _splitSheet.TranslationY = dy;
+            _splitSheet.Opacity = Math.Clamp(1.0 - dy / Math.Max(220, h * 1.15), 0.35, 1.0);
+        }
+    }
+
+    private async void OnSplitSwipeEnded(SwipeAxis axis, double deltaDp, double velocityDpPerSec, bool canceled)
+    {
+        if (_animatingSplit || _selectedDay is null) return;
+        _animatingSplit = true;
+        try
+        {
+            if (axis == SwipeAxis.Horizontal)
+            {
+                double w = _splitSheet.Width > 0 ? _splitSheet.Width : 360;
+                double distThreshold = Math.Clamp(w * 0.16, 48, 84);
+                bool movingSameWayOrSlow = Math.Sign(velocityDpPerSec) == Math.Sign(deltaDp) || Math.Abs(velocityDpPerSec) < 250;
+                bool commit = !canceled && (
+                    (Math.Abs(deltaDp) >= distThreshold && movingSameWayOrSlow)
+                    || (Math.Abs(deltaDp) >= 24 && Math.Abs(velocityDpPerSec) >= 350 && Math.Sign(deltaDp) == Math.Sign(velocityDpPerSec)));
+                if (commit)
+                {
+                    // Finger dragged right (> 0) -> previous day (-1); finger dragged left (< 0) -> next day (+1)
+                    int delta = deltaDp > 0 ? -1 : 1;
+                    await Task.WhenAll(
+                        _splitBottomPanel.TranslateToAsync(delta < 0 ? w * 0.35 : -w * 0.35, 0, 90, Easing.CubicIn),
+                        _splitBottomPanel.FadeToAsync(0.25, 90, Easing.CubicIn));
+                    MoveDay(delta);
+                    _splitBottomPanel.TranslationX = delta < 0 ? -w * 0.25 : w * 0.25;
+                    await Task.WhenAll(
+                        _splitBottomPanel.TranslateToAsync(0, 0, 140, Easing.CubicOut),
+                        _splitBottomPanel.FadeToAsync(1, 140, Easing.CubicOut));
+                }
+                else
+                {
+                    await _splitBottomPanel.TranslateToAsync(0, 0, 120, Easing.CubicOut);
+                }
+            }
+            else if (axis == SwipeAxis.VerticalDown)
+            {
+                double h = _splitSheet.Height > 0 ? _splitSheet.Height : 360;
+                double distThreshold = Math.Clamp(h * 0.22, 64, 110);
+                bool commit = !canceled && (
+                    (deltaDp >= distThreshold && velocityDpPerSec >= -250)
+                    || (deltaDp >= 28 && velocityDpPerSec >= 400));
+                if (commit)
+                {
+                    await Task.WhenAll(
+                        _splitSheet.TranslateToAsync(0, h, 140, Easing.CubicIn),
+                        _splitSheet.FadeToAsync(0, 130, Easing.CubicIn));
+                    CloseSplitView();
+                }
+                else
+                {
+                    await Task.WhenAll(
+                        _splitSheet.TranslateToAsync(0, 0, 140, Easing.CubicOut),
+                        _splitSheet.FadeToAsync(1, 140, Easing.CubicOut));
+                }
+            }
+        }
+        finally
+        {
+            _splitBottomPanel.TranslationX = 0;
+            _splitBottomPanel.Opacity = 1;
+            _splitSheet.TranslationY = 0;
+            _splitSheet.Opacity = 1;
+            _animatingSplit = false;
+        }
+    }
+
     private void SetSplitDay(DateOnly date)
     {
+        bool changed = _selectedDay != date;
         _selectedDay = date;
         _drawable.Compact = true;
         _drawable.Selected = date;
-        _splitDivider.IsVisible = true;
-        _splitBottomPanel.IsVisible = true;
+        _splitSheet.TranslationY = 0;
+        _splitSheet.Opacity = 1;
+        _splitBottomPanel.TranslationX = 0;
+        _splitBottomPanel.Opacity = 1;
+        _splitSheet.IsVisible = true;
         _collapseSplitBtn.IsVisible = true;
         _fab.IsVisible = false;
         _bodyGrid.RowDefinitions[1].Height = GridLength.Star;
-        _bodyGrid.RowDefinitions[3].Height = GridLength.Star;
+        _bodyGrid.RowDefinitions[2].Height = GridLength.Star;
         Render();
+        if (changed) _ = _dayScroll.ScrollToAsync(0, 0, false);
     }
 
     private void CloseSplitView()
     {
+        _newItem.Unfocus();
         _selectedDay = null;
         _drawable.Compact = false;
         _drawable.Selected = null;
-        _splitDivider.IsVisible = false;
-        _splitBottomPanel.IsVisible = false;
+        _splitSheet.TranslationY = 0;
+        _splitSheet.Opacity = 1;
+        _splitBottomPanel.TranslationX = 0;
+        _splitBottomPanel.Opacity = 1;
+        _splitSheet.IsVisible = false;
         _collapseSplitBtn.IsVisible = false;
         _fab.IsVisible = true;
         _bodyGrid.RowDefinitions[1].Height = GridLength.Star;
-        _bodyGrid.RowDefinitions[3].Height = new GridLength(0);
+        _bodyGrid.RowDefinitions[2].Height = new GridLength(0);
         Render();
     }
 
